@@ -1,5 +1,6 @@
 """Review cell regressions: full comparisons, menus, item metadata, and dense layouts."""
 import unittest
+from unittest.mock import patch
 from playwright.sync_api import expect
 from tests import test_compact_review as fixture
 
@@ -12,6 +13,71 @@ class ReviewCellTests(unittest.TestCase):
     generate_mixed=fixture.CompactReviewTests.generate_mixed
     generate=fixture.CompactReviewTests.generate
     review_action=fixture.CompactReviewTests.review_action
+
+    def test_direction_badges_shorten_only_the_displayed_finder_name(self):
+        page = self.page
+        saved = []
+
+        def workspace(route):
+            if route.request.method == 'POST':
+                saved.append(route.request.post_data_json)
+            route.fulfill(json={'ok': True})
+
+        page.route('**/api/workspace', workspace)
+        page.reload()
+        page.wait_for_load_state('networkidle')
+        original = ['UpPinstripeFedora1', 'DownPinstripeFedora1']
+        with patch.dict(fixture.UPGRADE, group_name=original[0]), patch.dict(fixture.DOWNGRADE, group_name=original[1]):
+            self.generate_mixed()
+        cards = page.locator('#reviewList .review-cell')
+        for i, direction in enumerate(('Up', 'Down')):
+            name = cards.nth(i).locator('[data-review-name]')
+            badge = cards.nth(i).locator('.badge-path')
+            expect(badge).to_have_text(direction)
+            expect(name).to_have_value('PinstripeFedora1')
+            name.click()
+            expect(badge).to_be_visible()
+            expect(name).to_have_value('PinstripeFedora1')
+            page.evaluate('renderReview()')
+            expect(name).to_be_focused()
+            expect(badge).to_be_visible()
+            expect(name).to_have_value('PinstripeFedora1')
+            name.blur()
+            expect(badge).to_be_visible()
+            expect(name).to_have_value('PinstripeFedora1')
+        page.locator('#reviewSearch').fill(original[1])
+        expect(cards).to_have_count(1)
+        cards.first.press('Enter')
+        expect(page.locator('#cName')).to_have_value(original[1])
+        page.locator('#customModal').get_by_role('button', name='Cancel', exact=True).click()
+        page.locator('#reviewSearch').fill('')
+        page.evaluate('Workspace.flush(true)')
+        self.assertEqual([row['group_name'] for row in saved[-1]['results'][:2]], original)
+        page.evaluate('queueAll()')
+        self.assertEqual([row['group_name'] for row in self.queued[:2]], original)
+
+    def test_inline_renames_keep_the_direction_and_custom_names_are_free_form(self):
+        with patch.dict(fixture.UPGRADE, group_name='UpSTA1'), patch.dict(fixture.DOWNGRADE, group_name='DownSTA1'):
+            self.generate_mixed()
+        names = self.page.locator('#reviewList [data-review-name]')
+        for i, prefix in enumerate(('Up', 'Down')):
+            field = names.nth(i)
+            expect(field).to_have_value('STA1')
+            field.fill(prefix+'STA1')
+            expect(field).to_have_value('STA1')
+            field.fill('')
+            self.page.evaluate('renderReview()')
+            expect(field).to_have_value('')
+            field.press_sequentially('MyChoice2')
+            self.page.evaluate('renderReview()')
+            expect(field).to_have_value('MyChoice2')
+            expect(self.page.locator('#reviewList .badge-path').nth(i)).to_have_text(prefix)
+        names.last.fill('DownSTA1')
+        names.last.blur()
+        self.page.evaluate('renderReview()')
+        expect(names.last).to_have_value('DownSTA1')
+        self.page.evaluate('queueAll()')
+        self.assertEqual([row['group_name'] for row in self.queued], ['UpMyChoice2', 'DownMyChoice2', 'DownSTA1'])
 
     def test_average_demand_stays_numeric_even_when_the_average_is_a_whole_number(self):
         self.generate();self.page.wait_for_load_state('networkidle')

@@ -56,6 +56,16 @@
       `<span class="review-stat-empty">${esc(full)}</span>`;
     return `<div class="review-stat" data-stat="${label.toLowerCase()}" tabindex="0" title="${esc(label+': '+full)}" aria-label="${esc(label+': '+full)}"><dt>${label}</dt><dd>${display}</dd></div>`;
   }
+  // The badge represents the fixed part of a finder name. Preserve custom
+  // trades and older saved names that don't use the generated prefix.
+  function namePrefix(trade){
+    const prefix=trade.path==='downgrade'?'Down':trade.path==='upgrade'?'Up':'';
+    if(!prefix||typeof trade.group_name!=='string'||!trade.group_name.startsWith(prefix))return '';
+    const original=trade.review?.group_name;
+    // Older rows may lack the snapshot. Avoid treating "Upgrade pair" as "Up" + "grade pair".
+    if(original==null)return /^(Up|Down)(?:[A-Z0-9]|$)/.test(trade.group_name)?prefix:'';
+    return typeof original==='string'&&original.startsWith(prefix)&&/\d$/.test(original)?prefix:'';
+  }
   function render(){
     if(drag?.deferRender(render))return;
     inventory=reviewInventoryIndex();
@@ -71,13 +81,14 @@
     }
     if(context&&!rows.some(row=>row.trade.contributionId===context.id))closeMenu();
     StableDOM.render(host,rows.map(({trade,index})=>{
+      const prefix=namePrefix(trade),name=String(trade.group_name??'Trade '+(index+1)).slice(prefix.length);
       const native=reviewComparison(trade,inventory,format,usdFormat),
         comparison=root.ReviewPricing?ReviewPricing.comparison(trade,native,format,usdFormat):native,s=TradeCellUI.sides(trade),
         demand=root.ReviewPricing?ReviewPricing.formatDemand(comparison.demand):ItemMarket.averageDemand(comparison.demand);
       const ids=[...new Set([...s.offer,...s.request].map(([id])=>String(id)))];visibleItems.push(...ids);
       return `<article class="loop-row review-cell trade-row" data-trade-key="${esc(recipe(trade))}" data-review-index="${index}" data-render-key="review-${esc(trade.contributionId||String(index))}" role="listitem" tabindex="0" aria-keyshortcuts="Enter Control+d Alt+ArrowUp Alt+ArrowDown Shift+F10" aria-label="Review trade ${index+1}" aria-posinset="${index+1}" aria-setsize="${state.results.length}">
         <div class="review-cell-heading"><span class="loop-grip" aria-hidden="true"><svg viewBox="0 0 12 20"><path d="M3 5h.01M9 5h.01M3 10h.01M9 10h.01M3 15h.01M9 15h.01"/></svg></span><span class="loop-position tline">${index+1}</span>${pathBadge(trade.path)}${sourceIcon(trade)}
-          <input class="rn review-title" type="text" name="trade-name-${index+1}" autocomplete="off" value="${esc(trade.group_name??'Trade '+(index+1))}" title="${esc(trade.group_name??'Trade '+(index+1))}" aria-label="Trade ${index+1} name" data-review-name>
+          <input class="rn review-title" type="text" name="trade-name-${index+1}" autocomplete="off" value="${esc(name)}" title="${esc(name)}" aria-label="Trade ${index+1} name" data-review-name>
           <button type="button" class="queue-menu-trigger" data-review-actions aria-label="Actions for Review trade ${index+1}" aria-haspopup="menu" aria-controls="reviewContextMenu" aria-expanded="${context?.id===trade.contributionId}">${icons.more}</button></div>
         ${TradeCellUI.preview(trade,id=>item(id,trade),{itemBadges:true})}
         <div class="review-summary"><dl class="review-cell-stats">${metric(root.ReviewPricing?.label()||'Value',comparison.value)}${metric('RAP',comparison.rap)}</dl>
@@ -152,8 +163,16 @@
   });
   host.addEventListener('input',event=>{
     if(!event.target.matches('[data-review-name]'))return;
-    const trade=rowTrade(event.target.closest('.review-cell'));if(trade)editResultName(trade.contributionId,event.target.value);
-    event.target.title=event.target.value;
+    const trade=rowTrade(event.target.closest('.review-cell'));
+    if(!trade)return;
+    const prefix=namePrefix(trade),input=event.target;
+    // Pasting the complete name from the editor should not add the badge twice.
+    if(prefix&&input.value.startsWith(prefix)&&input.value===event.data&&
+       (input.value===trade.group_name||input.value===trade.review?.group_name)){
+      input.value=input.value.slice(prefix.length);
+    }
+    editResultName(trade.contributionId,prefix+input.value);
+    input.title=input.value;
   });
   host.addEventListener('click',event=>{
     const trigger=event.target.closest('[data-review-actions]');if(!trigger)return;

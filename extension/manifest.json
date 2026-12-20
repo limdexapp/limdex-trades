@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' http://127.0.0.1:5100/api/extensions/presence/credentials https://users.roblox.com/v1/users/authenticated"},
   "name": "Limdex Credential Sync",
   "version": "1.2.2",
   "description": "Optional local session sync. Choose services, grant site access, and control automatic syncing.",

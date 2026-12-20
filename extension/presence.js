@@ -1,11 +1,12 @@
+// This fixed POST needs no response. The extension CSP limits outbound connections.
 // Announce only this extension's presence. Never query the page or browser profile.
 (() => {
   const alarm = 'limdex-presence';
   async function announce() {
     try {
       await fetch('http://127.0.0.1:5100/api/extensions/presence/credentials', {
-        method: 'POST', body: 'limdex-presence-v1', credentials: 'omit',
-        redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
+        method: 'POST', mode: 'no-cors', body: 'limdex-presence-v1', credentials: 'omit',
+        cache: 'no-store', referrerPolicy: 'no-referrer',
         signal: AbortSignal.timeout(3000),
       });
     } catch {

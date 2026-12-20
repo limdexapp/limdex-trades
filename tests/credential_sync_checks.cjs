@@ -83,8 +83,8 @@ test('the local connection signal never activates sync or sends browser data', a
   const {url, args} = h.requests[0];
   assert.equal(url, 'http://127.0.0.1:5100/api/extensions/presence/credentials');
   assert.deepEqual(plain({...args, signal: undefined}), {
-    method: 'POST', body: 'limdex-presence-v1', credentials: 'omit',
-    redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
+    method: 'POST', mode: 'no-cors', body: 'limdex-presence-v1', credentials: 'omit',
+    cache: 'no-store', referrerPolicy: 'no-referrer',
   });
   assert.equal(h.reads.length + h.messages.length + h.writes.length, 0);
 });

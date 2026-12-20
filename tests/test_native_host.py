@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _EXT_DIR = os.path.join(os.path.dirname(_HERE), "extension")
@@ -24,6 +25,28 @@ import native_host  # noqa: E402
 GOOD_COOKIE = "_|WARNING:-DO-NOT-SHARE-THIS.--" + "A" * 1100
 GOOD_JWT = "aaa.bbb.ccc"
 GOOD_ID = 1234567890
+
+
+class RolimonsPathTests(unittest.TestCase):
+    def test_only_direct_sibling_is_considered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ua_root = os.path.join(tmp, "nested", "Trades")
+            sibling = os.path.join(tmp, "nested", "Rolimons Ecosystem")
+            unrelated = os.path.join(tmp, "Rolimons Ecosystem", "data", "config.json")
+            os.makedirs(os.path.dirname(unrelated))
+            with open(unrelated, "w", encoding="utf-8") as f:
+                f.write("{}")
+            with mock.patch.object(native_host, "UA_ROOT", ua_root):
+                self.assertEqual(native_host.rolimons_app_root(), sibling)
+                self.assertEqual(native_host.rolimons_app_config(), os.path.join(sibling, "data", "config.json"))
+                self.assertEqual(native_host.rolimons_poster_paths(), [])
+                paths = [os.path.join(sibling, "dist", "data", "config.json"),
+                         os.path.join(sibling, "data", "config.json")]
+                for path in paths:
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write("{}")
+                self.assertEqual(native_host.rolimons_poster_paths(), paths)
 
 
 class StableTmpTestCase(unittest.TestCase):

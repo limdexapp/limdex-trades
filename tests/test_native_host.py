@@ -48,7 +48,7 @@ class MergeSemantics(StableTmpTestCase):
             {"roblox_cookie": GOOD_COOKIE, "user_id": GOOD_ID,
              "roli_data": "RD", "roli_verification": GOOD_JWT}).encode())
         self.assertTrue(reply["ok"])
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["credentials"]["roblox_cookie"], GOOD_COOKIE)
         self.assertEqual(cfg["rolimons"]["roli_data"], "RD")
         self.assertEqual(cfg["rolimons"]["roli_verification"], GOOD_JWT)
@@ -61,32 +61,30 @@ class MergeSemantics(StableTmpTestCase):
             {"roblox_cookie": "", "user_id": None}).encode())
         self.assertTrue(reply["ok"])
         self.assertEqual(reply["updated"], [])
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["credentials"]["roblox_cookie"], "OLD")
 
-    def test_secrets_byte_identical_and_other_keys_preserved(self):
+    def test_secrets_encrypted_and_other_keys_preserved(self):
         json.dump({"credentials": {"roblox_cookie": "OLD",
                                    "opt_secret": "SECRET==",
                                    "roblox_cloud_api_key": "KEY"},
                    "trading_limits": {"max_trades_sent": 80}},
                   open(self._cfg, "w"))
-        before = open(self._cfg, "rb").read()
         native_host.handle_message(json.dumps({"roblox_cookie": GOOD_COOKIE}).encode())
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["credentials"]["opt_secret"], "SECRET==")
         self.assertEqual(cfg["credentials"]["roblox_cloud_api_key"], "KEY")
         self.assertEqual(cfg["trading_limits"]["max_trades_sent"], 80)
         after_raw = open(self._cfg, "rb").read()
-        self.assertIn(b"SECRET==", after_raw)
-        self.assertIn(b"KEY", after_raw)
-        del before  # secrets checked in parsed form above
+        self.assertNotIn(b"SECRET==", after_raw)
+        self.assertNotIn(b'"KEY"', after_raw)
 
     def test_user_id_int_cast(self):
         native_host.handle_message(json.dumps({"user_id": str(GOOD_ID)}).encode())
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["app"]["user_id"], GOOD_ID)
         native_host.handle_message(json.dumps({"user_id": "not-a-number"}).encode())
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["app"]["user_id"], GOOD_ID)  # unchanged
 
     def test_degraded_primary_credentials_never_clobber(self):
@@ -103,7 +101,7 @@ class MergeSemantics(StableTmpTestCase):
                      {"user_id": None, "roli_verification": ""}):
             reply = native_host.handle_message(json.dumps(junk).encode())
             self.assertTrue(reply["ok"])
-            cfg = json.load(open(self._cfg, encoding="utf-8"))
+            cfg = native_host.secure_settings.read(self._cfg)
             self.assertEqual(cfg["credentials"]["roblox_cookie"], GOOD_COOKIE)
             self.assertEqual(cfg["rolimons"]["roli_verification"], GOOD_JWT)
             self.assertEqual(cfg["app"]["user_id"], GOOD_ID)
@@ -120,7 +118,7 @@ class MergeSemantics(StableTmpTestCase):
             {"roblox_cookie": GOOD_COOKIE}).encode())
         self.assertTrue(reply["ok"])
         self.assertEqual(reply["files"], 1)
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["credentials"]["roblox_cookie"], GOOD_COOKIE)
 
     def test_bad_json_rejected_without_write(self):
@@ -154,7 +152,7 @@ class RolimonsPosterSync(unittest.TestCase):
             {"user_id": 1234567890,
              "roli_verification": "aaa.bbb.ccc"}).encode())
         self.assertTrue(reply["ok"])
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["poster"]["player_id"], 1234567890)
         self.assertEqual(cfg["poster"]["roli_verification"], "aaa.bbb.ccc")
         self.assertEqual(cfg["poster"]["sheet_id"], "S")
@@ -172,7 +170,7 @@ class RolimonsPosterSync(unittest.TestCase):
         reply = native_host.handle_message(json.dumps(
             {"user_id": "not-a-number", "roli_verification": "  "}).encode())
         self.assertTrue(reply["ok"])
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["poster"]["player_id"], 7)
         self.assertNotIn("roli_verification", cfg["poster"])
         self.assertEqual(reply["updated"], [])
@@ -188,7 +186,7 @@ class RolimonsPosterSync(unittest.TestCase):
              "roli_verification": "aaa.bbb.ccc"}).encode())
         self.assertTrue(reply["ok"])
         for path in (self._cfg, dist_cfg):
-            cfg = json.load(open(path, encoding="utf-8"))
+            cfg = native_host.secure_settings.read(path)
             self.assertEqual(cfg["poster"]["player_id"], 1234567890)
             self.assertEqual(cfg["poster"]["roli_verification"], "aaa.bbb.ccc")
 
@@ -202,7 +200,7 @@ class RolimonsPosterSync(unittest.TestCase):
                      {"user_id": None, "roli_verification": ""}):
             reply = native_host.handle_message(json.dumps(junk).encode())
             self.assertTrue(reply["ok"])
-            cfg = json.load(open(self._cfg, encoding="utf-8"))
+            cfg = native_host.secure_settings.read(self._cfg)
             self.assertEqual(cfg["poster"]["player_id"], 1234567890)
             self.assertEqual(cfg["poster"]["roli_verification"], "aaa.bbb.ccc")
             self.assertNotIn("poster.player_id", reply["updated"])
@@ -215,7 +213,7 @@ class RolimonsPosterSync(unittest.TestCase):
             {"adurite_cookies": {"cf_clearance": "abc", "blank": "  ",
                                  "num": 5}}).encode())
         self.assertTrue(reply["ok"])
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["adurite"]["cookies"]["cf_clearance"], "abc")
         self.assertEqual(cfg["adurite"]["cookies"]["old"], "keep")
         self.assertNotIn("blank", cfg["adurite"]["cookies"])
@@ -228,12 +226,12 @@ class RolimonsPosterSync(unittest.TestCase):
         reply = native_host.handle_message(json.dumps(
             {"roblox_cookie": "  " + GOOD_COOKIE + "  "}).encode())
         self.assertTrue(reply["ok"])
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["poster"]["roblox_cookie"], GOOD_COOKIE)
         self.assertIn("poster.roblox_cookie", reply["updated"])
         reply = native_host.handle_message(json.dumps(
             {"roblox_cookie": "short"}).encode())
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertEqual(cfg["poster"]["roblox_cookie"], GOOD_COOKIE)
         self.assertNotIn("poster.roblox_cookie", reply["updated"])
 
@@ -241,7 +239,7 @@ class RolimonsPosterSync(unittest.TestCase):
         json.dump({"poster": {"player_id": 7}}, open(self._cfg, "w", encoding="utf-8"))
         reply = native_host.handle_message(json.dumps({"user_id": 7}).encode())
         self.assertTrue(reply["ok"])
-        cfg = json.load(open(self._cfg, encoding="utf-8"))
+        cfg = native_host.secure_settings.read(self._cfg)
         self.assertNotIn("adurite", cfg)
         self.assertNotIn("adurite.cookies", reply["updated"])
 
@@ -273,7 +271,9 @@ class ProtocolRoundTrip(unittest.TestCase):
         reply = json.loads(out[4:4 + rlen].decode())
         self.assertTrue(reply["ok"])
         self.assertIn("roblox_cookie", reply["updated"])
-        saved = json.load(open(cfg, encoding="utf-8"))
+        with open(cfg, encoding="utf-8") as f:
+            self.assertNotIn(GOOD_COOKIE, f.read())
+        saved = native_host.secure_settings.read(cfg)
         self.assertEqual(saved["credentials"]["roblox_cookie"], GOOD_COOKIE)
         self.assertEqual(saved["app"]["user_id"], GOOD_ID)
         shutil.rmtree(tmp, ignore_errors=True)

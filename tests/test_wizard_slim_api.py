@@ -781,7 +781,7 @@ if __name__ == "__main__":
     unittest.main()
 
 class TestConfigFullDuplex(unittest.TestCase):
-    """GET ?full=1 unmasked; POST credentials empty=unchanged + force rebuild."""
+    """GET ?full=1 masked; POST credentials empty=unchanged + force rebuild."""
     def setUp(self):
         import shutil
         import tempfile
@@ -815,9 +815,9 @@ class TestConfigFullDuplex(unittest.TestCase):
         self._p2.stop(); self._p1.stop(); srv._ctx.clear()
         shutil.rmtree(self._tmp, ignore_errors=True)
 
-    def test_full_returns_real_values(self):
+    def test_full_masks_values(self):
         r = self.app.get("/api/config?full=1")
-        self.assertEqual(r.get_json()["credentials"]["roblox_cookie"], "REAL-COOKIE")
+        self.assertEqual(r.get_json()["credentials"]["roblox_cookie"], "\u2022" * 8)
 
     def test_masked_by_default(self):
         r = self.app.get("/api/config")

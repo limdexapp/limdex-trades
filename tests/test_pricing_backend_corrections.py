@@ -69,8 +69,7 @@ class BackendCorrections(unittest.TestCase):
             json.dump(cfg, stream)
 
     def read_config(self):
-        with open(self.path, encoding="utf-8") as stream:
-            return json.load(stream)
+        return config.secure_settings.read(self.path)
 
     def test_published_rap_usd_is_available_but_generation_is_opt_in(self):
         row = {"priceBasis": "rap", "value": 8000, "usd": "27.00"}

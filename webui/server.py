@@ -18,7 +18,7 @@ from decimal import Decimal, InvalidOperation
 
 from flask import Flask, g, jsonify, request, render_template, Response, make_response, send_file
 
-from core import config as core_config
+from core import config as core_config, secure_settings
 from core import recipient_metrics, state
 from core import workspace
 from gate import ccid_gate
@@ -359,7 +359,7 @@ def _send_preparation_signature(ctx):
     cfg = ctx["cfg"]
     path = core_config.config_path()
     if os.path.isfile(path):
-        cfg = core_config._upgrade_loaded(core_config._read_json(path))
+        cfg = core_config._upgrade_loaded(secure_settings.read(path))
     limits = cfg.get("trading_limits", {})
     pricing = {key: value for key, value in cfg.get("pricing", {}).items()
                if key != "display_value_basis"}
@@ -533,6 +533,7 @@ def _validate_settings_patch(body):
     if not isinstance(body, dict):
         raise ValueError("settings must be an object")
     body = deepcopy(body)
+    secure_settings.validate_replacements(body)
     for section in ("trading_limits", "delays", "filters", "finders", "app",
                     "drop_detection", "routility_drop_detection", "pricing"):
         if section in body and not isinstance(body[section], dict):
@@ -794,18 +795,14 @@ def create_app(*, warm_context=False):
     def get_config():
         ctx = _build_context()
         cfg = dict(ctx["cfg"])
-        if request.args.get("full") == "1":
-            # settings page: real values (single-user local tool)
-            return jsonify(cfg)
-        # never leak secrets to the UI wholesale; mask cookie values
-        masked = core_config._deep_merge(core_config._DEFAULTS, {})
-        masked.update({k: v for k, v in cfg.items() if k not in ("credentials", "rolimons")})
-        masked["credentials"] = {k: ("•" * 8 if v else "") for k, v in cfg["credentials"].items()}
-        masked["rolimons"] = {k: ("•" * 8 if v else "") for k, v in cfg["rolimons"].items()}
-        # webhook_url is a bearer secret too: anyone holding it can post.
-        masked["discord"] = {k: ("•" * 8 if v else v) for k, v in cfg.get("discord", {}).items()}
-        masked["app"] = cfg.get("app", {})
-        return jsonify(masked)
+        # Both API variants expose presence only. Keep ordinary IDs editable.
+        for section, keys in secure_settings.FIELDS.items():
+            if isinstance(cfg.get(section), dict):
+                cfg[section] = {
+                    k: secure_settings.MASK if v and (k in keys or section in ("credentials", "rolimons")) else v
+                    for k, v in cfg[section].items()
+                }
+        return jsonify(cfg), 200, {"Cache-Control": "no-store"}
 
     @app.post("/api/config")
     def save_config():
@@ -816,56 +813,69 @@ def create_app(*, warm_context=False):
             return jsonify({"error": str(exc)}), 400
         with _lock:
             ctx = _build_context()
-            locked = recipient_metrics.KEYS | {"exclude_top_value_count"}
-            if locked.intersection(body.get("filters", {})) and ctx["bot"].status().get("running"):
-                return jsonify({"error": "Stop the current run before changing recipient exclusions"}), 409
-            # The client context may predate an extension sync. Read without
-            # migration/first-run side effects; fake contexts can have no file.
-            path = core_config.config_path()
-            try:
-                latest = (core_config._upgrade_loaded(core_config._read_json(path))
-                          if os.path.isfile(path) else ctx["cfg"])
-            except (OSError, ValueError, core_config.ConfigError):
-                return jsonify({"error": "Cannot read data/config.json. Restore a valid backup."}), 400
-            cfg = deepcopy(latest)
-            cred_changed = False
-            for section in ("trading_limits", "delays", "filters", "finders",
-                            "app", "drop_detection", "routility_drop_detection", "pricing"):
-                if section in body:
-                    cfg[section] = core_config._deep_merge(cfg.get(section, {}), body[section])
-            if recipient_metrics.KEYS.intersection(body.get("filters", {})):
+            with secure_settings.edit(core_config.config_path()):
+                locked = recipient_metrics.KEYS | {"exclude_top_value_count"}
+                if locked.intersection(body.get("filters", {})) and ctx["bot"].status().get("running"):
+                    return jsonify({"error": "Stop the current run before changing recipient exclusions"}), 409
+                # The client context may predate an extension sync. Read without
+                # migration/first-run side effects; fake contexts can have no file.
+                path = core_config.config_path()
                 try:
-                    recipient_metrics.validate(cfg["filters"])
-                except recipient_metrics.MetricsError as exc:
-                    return jsonify({"error": str(exc)}), 400
-            for section in ("drop_detection", "routility_drop_detection"):
-                if section not in cfg:
-                    continue
-                ranges = cfg.get(section, {}).get("price_ranges", {})
-                cfg[section]["price_ranges"] = {key: value for key, value in ranges.items()
-                                                if value is not None}
-            # credentials/rolimons: empty string or null = leave unchanged (never wipe cookie)
-            for section in ("credentials", "rolimons"):
-                if section in body and isinstance(body[section], dict):
-                    for k, v in body[section].items():
-                        if v is None or (isinstance(v, str) and v.strip() == ""):
-                            continue
-                        if cfg.get(section, {}).get(k) != v:
-                            cred_changed = True
-                        cfg.setdefault(section, {})[k] = v
-            # discord webhook_url is a bearer secret: blank = leave unchanged.
-            if isinstance(body.get("discord"), dict):
-                for k, v in body["discord"].items():
-                    if k in ("webhook_url", "bot_token") and (
-                            v is None or (isinstance(v, str) and v.strip() == "")
-                            or (isinstance(v, str) and set(v.strip()) <= {"*"})):
+                    latest = (core_config._upgrade_loaded(secure_settings.read(path))
+                              if os.path.isfile(path) else ctx["cfg"])
+                except (OSError, ValueError, core_config.ConfigError):
+                    return jsonify({"error": "Cannot read data/config.json. Restore a valid backup."}), 400
+                cfg = deepcopy(latest)
+                cred_changed = False
+                for section in ("trading_limits", "delays", "filters", "finders",
+                                "app", "drop_detection", "routility_drop_detection", "pricing"):
+                    if section in body:
+                        cfg[section] = core_config._deep_merge(cfg.get(section, {}), body[section])
+                if recipient_metrics.KEYS.intersection(body.get("filters", {})):
+                    try:
+                        recipient_metrics.validate(cfg["filters"])
+                    except recipient_metrics.MetricsError as exc:
+                        return jsonify({"error": str(exc)}), 400
+                for section in ("drop_detection", "routility_drop_detection"):
+                    if section not in cfg:
                         continue
-                    cfg.setdefault("discord", {})[k] = v
-            core_config.save_config(cfg)
-            ctx["cfg"].clear()
-            ctx["cfg"].update(cfg)
-            if body.get("filters") and isinstance(ctx["bot"], TradeBotService):
-                ctx["bot"].invalidate_idle_preview()
+                    ranges = cfg.get(section, {}).get("price_ranges", {})
+                    cfg[section]["price_ranges"] = {key: value for key, value in ranges.items()
+                                                    if value is not None}
+                # credentials/rolimons: empty string or null = leave unchanged (never wipe cookie)
+                for section in ("credentials", "rolimons"):
+                    if section in body and isinstance(body[section], dict):
+                        for k, v in body[section].items():
+                            if k not in secure_settings.FIELDS[section] or v is None:
+                                continue
+                            if not isinstance(v, str):
+                                return jsonify({"error": "Expected credential text."}), 400
+                            if not v.strip() or set(v.strip()) <= {"*", "\u2022"}:
+                                continue
+                            if cfg.get(section, {}).get(k) != v:
+                                cred_changed = True
+                            cfg.setdefault(section, {})[k] = v
+                # discord webhook_url is a bearer secret: blank = leave unchanged.
+                if isinstance(body.get("discord"), dict):
+                    for k, v in body["discord"].items():
+                        if k not in ("webhook_url", "bot_token", "channel_id"):
+                            continue
+                        if k != "channel_id" and v is not None and not isinstance(v, str):
+                            return jsonify({"error": "Expected credential text."}), 400
+                        if k in ("webhook_url", "bot_token") and (
+                                v is None or (isinstance(v, str) and v.strip() == "")
+                                or (isinstance(v, str) and set(v.strip()) <= {"*", "\u2022"})):
+                            continue
+                        cfg.setdefault("discord", {})[k] = v
+                try:
+                    cred_changed = secure_settings.clear_requested(cfg, body) or cred_changed
+                except ValueError as exc:
+                    return jsonify({"error": str(exc)}), 400
+                core_config.save_config(cfg)
+                ctx["cfg"].clear()
+                ctx["cfg"].update(cfg)
+                if body.get("filters") and isinstance(ctx["bot"], TradeBotService):
+                    ctx["bot"].invalidate_idle_preview()
         if cred_changed:
             _build_context(force=True)
         return jsonify({"ok": True})
@@ -2096,43 +2106,47 @@ def create_app(*, warm_context=False):
             return jsonify({"error": "body must be a JSON object"}), 400
         with _lock:
             ctx = _build_context()
-            cfg = ctx["cfg"]
-            updated = []
-            # merge ONLY non-empty values; opt_secret / roblox_cloud_api_key are
-            # manual-forever and are never read or written here. Degraded
-            # values (truncated cookie, short JWT, junk id) are ignored so
-            # they can never clobber good stored credentials.
-            mapping = {
-                "roblox_cookie": ("credentials", "roblox_cookie"),
-                "roli_data": ("rolimons", "roli_data"),
-                "roli_verification": ("rolimons", "roli_verification"),
-            }
-            for field, (section, key) in mapping.items():
-                value = body.get(field)
-                if not (isinstance(value, str) and value.strip()):
-                    continue
-                value = value.strip()
-                if key == "roblox_cookie" and not core_config.looks_like_cookie(value):
-                    continue
-                if key == "roli_verification" and not core_config.looks_like_jwt(value):
-                    continue
-                if cfg[section].get(key) != value:
-                    cfg[section][key] = value
-                    updated.append(key)
-            raw_uid = body.get("user_id")
-            if raw_uid not in (None, ""):
-                try:
-                    int(raw_uid)
-                except (TypeError, ValueError):
-                    return jsonify({"error": "user_id must be an integer"}), 400
-                # Junk-but-numeric ids (< 1000) are ignored, not stored.
-                user_id = core_config.sane_player_id(raw_uid)
-                if user_id is not None:
-                    if cfg.get("app", {}).get("user_id") != user_id:
-                        cfg.setdefault("app", {})["user_id"] = user_id
-                        updated.append("user_id")
-            if updated:
-                core_config.save_config(cfg)
+            with secure_settings.edit(core_config.config_path()):
+                path = core_config.config_path()
+                cfg = (core_config._upgrade_loaded(secure_settings.read(path))
+                       if os.path.isfile(path) else deepcopy(ctx["cfg"]))
+                updated = []
+                # merge ONLY non-empty values; opt_secret / roblox_cloud_api_key are
+                # manual-forever and are never read or written here. Degraded
+                # values (truncated cookie, short JWT, junk id) are ignored so
+                # they can never clobber good stored credentials.
+                mapping = {
+                    "roblox_cookie": ("credentials", "roblox_cookie"),
+                    "roli_data": ("rolimons", "roli_data"),
+                    "roli_verification": ("rolimons", "roli_verification"),
+                }
+                for field, (section, key) in mapping.items():
+                    value = body.get(field)
+                    if not (isinstance(value, str) and value.strip()):
+                        continue
+                    value = value.strip()
+                    if key == "roblox_cookie" and not core_config.looks_like_cookie(value):
+                        continue
+                    if key == "roli_verification" and not core_config.looks_like_jwt(value):
+                        continue
+                    if cfg[section].get(key) != value:
+                        cfg[section][key] = value
+                        updated.append(key)
+                raw_uid = body.get("user_id")
+                if raw_uid not in (None, ""):
+                    try:
+                        int(raw_uid)
+                    except (TypeError, ValueError):
+                        return jsonify({"error": "user_id must be an integer"}), 400
+                    # Junk-but-numeric ids (< 1000) are ignored, not stored.
+                    user_id = core_config.sane_player_id(raw_uid)
+                    if user_id is not None:
+                        if cfg.get("app", {}).get("user_id") != user_id:
+                            cfg.setdefault("app", {})["user_id"] = user_id
+                            updated.append("user_id")
+                if updated:
+                    core_config.save_config(cfg)
+                    ctx["cfg"].update(cfg)
         return jsonify({"ok": True, "updated": updated})
 
     @app.after_request

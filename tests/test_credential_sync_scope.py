@@ -25,7 +25,7 @@ class ServiceScopedHost(StableTmpTestCase):
                           roli_verification=GOOD_JWT, adurite_cookies={'unexpected': 'ignored'},
                           routility_cookies={'unexpected': 'ignored'})
         self.assertTrue(reply['ok'])
-        tb, ra = json.loads(self.tb.read_text()), json.loads(self.ra.read_text())
+        tb, ra = native_host.secure_settings.read(self.tb), native_host.secure_settings.read(self.ra)
         self.assertEqual(tb['credentials']['roblox_cookie'], GOOD_COOKIE)
         self.assertEqual(tb['credentials']['opt_secret'], 'fixture-totp')
         self.assertEqual(tb['credentials']['roblox_cloud_api_key'], 'fixture-key')
@@ -38,7 +38,7 @@ class ServiceScopedHost(StableTmpTestCase):
         reply = self.send(['rolimons'], roli_data='fixture-data', roli_verification=GOOD_JWT,
                           roblox_cookie=GOOD_COOKIE, user_id=GOOD_ID)
         self.assertTrue(reply['ok'])
-        tb, ra = json.loads(self.tb.read_text()), json.loads(self.ra.read_text())
+        tb, ra = native_host.secure_settings.read(self.tb), native_host.secure_settings.read(self.ra)
         self.assertEqual(tb['app']['user_id'], 1001)
         self.assertNotIn('roblox_cookie', tb['credentials'])
         self.assertEqual(ra['poster']['player_id'], 1001)
@@ -51,7 +51,7 @@ class ServiceScopedHost(StableTmpTestCase):
             reply = self.send(['adurite'], adurite_cookies={'session': 'fixture-adurite'}, roblox_cookie=GOOD_COOKIE)
         self.assertTrue(reply['ok'])
         self.assertEqual(self.tb.read_bytes(), before)
-        ra = json.loads(self.ra.read_text())
+        ra = native_host.secure_settings.read(self.ra)
         self.assertEqual(ra['adurite']['cookies']['session'], 'fixture-adurite')
         self.assertNotIn('roblox_cookie', ra['poster'])
 
@@ -62,7 +62,7 @@ class ServiceScopedHost(StableTmpTestCase):
             reply = self.send(['routility'], routility_cookies=jar, roblox_cookie=GOOD_COOKIE)
             self.assertTrue(reply['ok'])
             self.assertEqual(reply['files'], 1)
-            self.assertEqual(json.loads(session.read_text()), jar)
+            self.assertEqual(native_host.secure_settings.read(session, session=True), jar)
             self.assertEqual(self.tb.read_bytes(), tb)
             self.assertEqual(self.ra.read_bytes(), ra)
 

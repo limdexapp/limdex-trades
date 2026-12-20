@@ -10,6 +10,8 @@ import json
 import os
 import sys
 
+from core import secure_settings
+
 _SCHEMA_VERSION = 1
 
 # Real .ROBLOSECURITY values are _|WARNING-prefixed and ~1200 chars; the
@@ -178,7 +180,10 @@ def migrate_source_data():
                     child.mkdir()
                     copy_folder(item, child)
                 elif item.is_file():
-                    shutil.copy2(item, child)
+                    if folder == src:
+                        secure_settings.import_file(item, child)
+                    else:
+                        shutil.copy2(item, child)
                 else:
                     raise OSError("Cannot import an unsupported profile file.")
 
@@ -275,18 +280,22 @@ def ensure_ready(force=False):
     """
     migrate_source_data()
     path = config_path()
+    with secure_settings.edit(path):
+        return _load_or_seed(path, force)
+
+
+def _load_or_seed(path, force):
     if os.path.isfile(path) and not force:
         try:
-            loaded = _read_json(path)
+            loaded = secure_settings.read(path, migrate=True, validate=_upgrade_loaded)
+        except secure_settings.ProtectionError as exc:
+            raise ConfigError(str(exc)) from exc
         except (ValueError, OSError) as exc:
             raise ConfigError("Cannot read data/config.json. Keep a copy and restore a valid backup.") from exc
         return _upgrade_loaded(loaded)
 
     cfg, warnings = migrate(discover_sources())
-    tmp = unique_tmp(path, "cfg")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2)
-    os.replace(tmp, path)  # atomic: no partial writes
+    secure_settings.write(path, cfg)
     for w in warnings:
         print(f"[config] {w}")
     return cfg
@@ -351,7 +360,4 @@ def save_config(cfg):
     """Persist edits back to data\\config.json atomically."""
     cfg["schema_version"] = _SCHEMA_VERSION
     path = config_path()
-    tmp = unique_tmp(path, "webui")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2)
-    os.replace(tmp, path)
+    secure_settings.write(path, cfg)

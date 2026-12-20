@@ -3407,6 +3407,10 @@ function openSettings(section){
       }).join("")).join("")}</details>`
     ).join("");
     SettingsItemPicker.mountAll($("settingsBody"), setGet);
+    for(const field of $("settingsBody").querySelectorAll('input[type="password"]')){
+      field.dataset.credential="true";
+      field.addEventListener("focus",()=>{if(field.value==="••••••••")field.select();});
+    }
     const discord = $("settingsBody").querySelector('[data-path="discord.bot_token"]');
     window.DiscordNotifications?.mount(discord?.closest("details"));
     const sender = $("settingsBody").querySelector('[data-path="filters.last_online_max_days"]').closest("details");
@@ -3494,8 +3498,17 @@ function editor(path, val){
   }
   const secret = /cookie|secret|key|token|verification|webhook|roli_data/i.test(path);
   const type = secret ? "password" : "text";
+  const clear = secret ? `<button type="button" class="btn btn-ghost" aria-pressed="false" aria-label="Clear saved ${label}" onclick="markSecretClear('${fid}',this)">Clear</button>` : "";
   const reveal=secret?`<button type="button" class="btn btn-ghost secret-eye" aria-label="Show ${label}" aria-pressed="false" onclick="toggleSettingsSecret('${fid}',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>`:"";
-  return `<div class="setrow"><label for="${fid}">${label}</label><div class="row" style="margin:0;flex:1"><input type="${type}" id="${fid}"${secret?' autocomplete="off" spellcheck="false"':""} data-path="${dp}" data-kind="scalar" data-wasnum="${typeof val==="number"?1:0}" data-wasnull="${val===null?1:0}" value="${esc(String(val ?? ""))}">${reveal}</div></div>`;
+  return `<div class="setrow"><label for="${fid}">${label}</label><div class="row" style="margin:0;flex:1"><input type="${type}" id="${fid}"${secret?' autocomplete="off" spellcheck="false"':""} data-path="${dp}" data-kind="scalar" data-wasnum="${typeof val==="number"?1:0}" data-wasnull="${val===null?1:0}" value="${esc(String(val ?? ""))}">${reveal}${clear}</div></div>`;
+}
+function markSecretClear(id,button){
+  const field=$(id), clear=button.getAttribute("aria-pressed")!=="true";
+  button.setAttribute("aria-pressed",String(clear));
+  button.textContent=clear?"Undo clear":"Clear";
+  field.dataset.clear=clear?"1":"0";
+  field.disabled=clear;
+  $("settingsStatus").textContent=clear?"Save to remove this credential.":"";
 }
 function toggleSettingsSecret(id,button){
   const field=$(id),show=button.getAttribute("aria-pressed")!=="true";
@@ -3582,11 +3595,23 @@ async function saveSettings(){
   }
   try{
     const changes=settingsChanges(state.settingsCfg,root);
+    const secrets=[...document.querySelectorAll('#settingsBody input[data-credential]')];
+    const clear=secrets.filter(el=>el.dataset.clear==="1").map(el=>el.dataset.path);
+    if(clear.length)changes.clear_secrets=clear;
     if(!Object.keys(changes).length){$("settingsStatus").textContent="No changes to save.";return;}
     const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(changes)});
     const failure = r.ok ? null : await r.json().catch(()=>null);
     $("settingsStatus").textContent = r.ok ? "Saved." : failure?.error || `Save failed (HTTP ${r.status}).`;
     if(r.ok){
+      for(const el of secrets){
+        const [section,key]=el.dataset.path.split(".");
+        const masked=clear.includes(el.dataset.path) ? "" :
+          (root[section][key]?.trim() ? "••••••••" : state.settingsCfg[section][key] || "");
+        if(el.value===root[section][key])el.value=masked;
+        root[section][key]=masked;
+        if(el.dataset.clear==="1")markSecretClear(el.id,el.parentElement.lastElementChild);
+      }
+      $("settingsStatus").textContent="Saved.";
       state.settingsCfg=root;
       // First-run edits can be corrected until the first inventory request.
       if((!state.userId || pendingFirstId) && Object.hasOwn(changes.app||{}, "user_id")){

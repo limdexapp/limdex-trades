@@ -48,6 +48,27 @@ class TestCredentialsSync(unittest.TestCase):
         srv._ctx.update(self._ctx_bak)
         shutil.rmtree(self._tmp, ignore_errors=True)
 
+    @mock.patch("core.roblox_api.RobloxClient")
+    def test_saved_secrets_stay_masked_across_sync_replace_and_clear(self, _client):
+        for url in ("/api/config", "/api/config?full=1"):
+            result = self.client.get(url)
+            self.assertEqual(result.headers["Cache-Control"], "no-store")
+            self.assertNotIn(b"SECRET-", result.data)
+            self.assertNotIn(b"discord.example", result.data)
+        mask = result.get_json()["credentials"]["opt_secret"]
+        self.assertTrue(mask)
+        updated = core_config.ensure_ready()
+        updated["credentials"]["roblox_cookie"] = GOOD_COOKIE
+        core_config.save_config(updated)
+        for patch in ({"opt_secret": mask}, {"opt_secret": ""}, {"opt_secret": "fake-replacement"}):
+            self.assertEqual(self.client.post("/api/config", json={"credentials": patch}).status_code, 200)
+        self.assertEqual(core_config.ensure_ready()["credentials"]["opt_secret"], "fake-replacement")
+        self.assertEqual(self.client.post("/api/config", json={"clear_secrets": ["credentials.opt_secret"]}).status_code, 200)
+        saved = core_config.ensure_ready()["credentials"]
+        self.assertEqual(saved["opt_secret"], "")
+        self.assertEqual(saved["roblox_cookie"], GOOD_COOKIE)
+        self.assertEqual(saved["roblox_cloud_api_key"], "SECRET-KEY")
+
     def test_ping_ok(self):
         r = self.client.get("/api/ping")
         self.assertEqual(r.status_code, 200)
@@ -70,7 +91,7 @@ class TestCredentialsSync(unittest.TestCase):
         self.assertEqual(body["ok"], True)
         self.assertEqual(sorted(body["updated"]),
                          sorted(["roblox_cookie", "user_id", "roli_data", "roli_verification"]))
-        on_disk = json.load(open(os.path.join(self._tmp, "config.json")))
+        on_disk = core_config.ensure_ready()
         self.assertEqual(on_disk["credentials"]["roblox_cookie"], GOOD_COOKIE)
         self.assertEqual(on_disk["app"]["user_id"], GOOD_ID)
 
@@ -137,9 +158,9 @@ class TestConfigMasking(unittest.TestCase):
         self.assertEqual(body["discord"]["webhook_url"], "•" * 8)
         self.assertEqual(body["credentials"]["roblox_cookie"], "•" * 8)
 
-    def test_full_get_shows_webhook(self):
+    def test_full_get_masks_webhook(self):
         body = self.client.get("/api/config?full=1").get_json()
-        self.assertEqual(body["discord"]["webhook_url"], "https://discord.example/hook")
+        self.assertEqual(body["discord"]["webhook_url"], "\u2022" * 8)
 
     def test_blank_post_keeps_webhook(self):
         r = self.client.post("/api/config", json={"discord": {"webhook_url": "  "}})

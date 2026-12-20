@@ -24,6 +24,11 @@ import sys
 
 HOST_DIR = os.path.dirname(os.path.abspath(__file__))
 UA_ROOT = os.path.dirname(HOST_DIR)
+# Loaded from the same Trades distribution as this host, including when
+# Chrome starts Python with a different working directory.
+sys.path.insert(0, UA_ROOT)
+from core import secure_settings
+
 SERVICE_FIELDS = {
     "roblox": {"roblox_cookie", "user_id"},
     "rolimons": {"roli_data", "roli_verification"},
@@ -41,17 +46,6 @@ def scoped_message(msg):
         raise ValueError("invalid service selection")
     allowed = set().union(*(SERVICE_FIELDS[key] for key in chosen)) if chosen else set()
     return {key: value for key, value in msg.items() if key in allowed}, set(chosen)
-
-
-def write_json(path, value):
-    tmp = "%s.host-%d.tmp" % (path, os.getpid())
-    try:
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(value, fh, indent=2)
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
 
 
 def config_paths():
@@ -201,57 +195,34 @@ def handle_message(raw):
         if not isinstance(msg, dict):
             raise ValueError("message must be a JSON object")
         msg, chosen = scoped_message(msg)
-    except (UnicodeDecodeError, ValueError) as exc:
-        return {"ok": False, "error": "bad message: %s" % exc}
+    except (UnicodeDecodeError, ValueError):
+        return {"ok": False, "error": "bad message: invalid data or service selection"}
 
     errors = []
     updated = set()
     written = 0
     trade_bot_paths = config_paths() if chosen is None or chosen & {"roblox", "rolimons"} else []
     poster_paths = rolimons_poster_paths() if chosen is None or chosen else []
-    for path in trade_bot_paths:
+    for path, merge in ([(p, merge_credentials) for p in trade_bot_paths]
+                        + [(p, merge_rolimons_poster) for p in poster_paths]):
         try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            cfg = {}
-            if os.path.isfile(path):
-                with open(path, "r", encoding="utf-8") as fh:
-                    cfg = json.load(fh)
-                if not isinstance(cfg, dict):
-                    raise ValueError("config root is not an object")
-        except (ValueError, OSError) as exc:
-            # One locked/corrupt target must not abort the remaining ones.
-            errors.append("%s: %s" % (path, exc))
-            continue
-        changes = merge_credentials(cfg, msg)
-        if changes:
-            try:
-                write_json(path, cfg)
-            except OSError as exc:
-                errors.append("%s: %s" % (path, exc))
+            if merge is merge_credentials:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+            elif not os.path.isfile(path):
                 continue
-            updated.update(changes)
-            written += 1
-
-    for path in poster_paths:
-        if not os.path.isfile(path):
+            with secure_settings.edit(path):
+                cfg = secure_settings.read(path) if os.path.isfile(path) else {}
+                changes = merge(cfg, msg)
+                if changes:
+                    secure_settings.write(path, cfg)
+                    updated.update(changes)
+                    written += 1
+        except (ValueError, OSError, AttributeError, TypeError):
+            # A locked or unreadable destination must not abort other targets.
+            errors.append("Cannot update protected settings.")
             continue
-        try:
-            with open(path, "r", encoding="utf-8") as fh:
-                cfg = json.load(fh)
-            if not isinstance(cfg, dict):
-                raise ValueError("config root is not an object")
-        except (ValueError, OSError) as exc:
-            errors.append("%s: %s" % (path, exc))
+        if merge is merge_credentials:
             continue
-        changes = merge_rolimons_poster(cfg, msg)
-        if changes:
-            try:
-                write_json(path, cfg)
-            except OSError as exc:
-                errors.append("%s: %s" % (path, exc))
-                continue
-            updated.update(changes)
-            written += 1
         jar = msg.get("routility_cookies")
         if isinstance(jar, dict) and len(jar) <= 20 and all(
             re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", name)
@@ -261,9 +232,12 @@ def handle_message(raw):
         ):
             session_path = os.path.join(os.path.dirname(path), "routility-session.json")
             try:
-                write_json(session_path, jar)
-            except OSError as exc:
-                errors.append("%s: %s" % (session_path, exc))
+                with secure_settings.edit(session_path):
+                    if os.path.isfile(session_path):
+                        secure_settings.read(session_path, session=True)
+                    secure_settings.write(session_path, jar, session=True)
+            except (ValueError, OSError):
+                errors.append("Cannot update protected session.")
                 continue
             written += 1
             updated.add("poster.routility_session")
@@ -298,8 +272,8 @@ def main():
             break
         try:
             reply = handle_message(raw)
-        except Exception as exc:  # never crash Chrome's pipe
-            reply = {"ok": False, "error": repr(exc)}
+        except Exception:  # never crash Chrome's pipe
+            reply = {"ok": False, "error": "Cannot update protected settings."}
         send_message(reply)
 
 

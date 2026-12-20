@@ -10,7 +10,11 @@ In Market, select the puzzle piece beside Settings. **Connected** means Chrome
 has reported this extension recently. It does not confirm host setup, site access
 or a successful sync. You can leave every service off.
 
-Version 1.2.1 uses Chrome’s alarms permission to send a fixed presence message
+Use version 1.2.2 with Trades and Market 0.2.2 or later. Keep the whole
+Trades checkout together and rerun the host installer if its path changes.
+Older apps and helpers do not understand the protected files.
+
+Credential Sync uses Chrome’s alarms permission to send a fixed presence message
 to Market on this PC at `127.0.0.1:5100` at installation, Chrome startup and
 once a minute. Opening the popup also sends the signal and restores a missing
 alarm. Reload the unpacked extension at `chrome://extensions` after updating.
@@ -38,7 +42,7 @@ You can use Trades with Market closed. Disable the extension to stop the signal.
 
 The selected services work independently; Roblox sign-in is required only for
 Roblox sync. Roblox is contacted directly for its account ID. The local host
-writes selected values to unencrypted app files; no project server receives
+protects selected values using Windows current-user DPAPI. No project server receives
 credentials. Chrome storage holds preferences and status, not session values.
 TOTP secrets and Cloud API keys are left unchanged.
 

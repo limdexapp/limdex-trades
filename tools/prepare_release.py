@@ -79,6 +79,8 @@ def prepare(executable, arch):
         'Keep the executable beside its _internal folder. Enter your own settings in the app.\n'
         'For an upgrade, close the app and back up the entire old folder first.\n'
         'Copy only the required data to a fresh installation. To roll back, restore the entire backup.\n'
+        'Update both apps and Credential Sync 1.2.2 together before syncing.\n'
+        'Windows protects saved credentials for your Windows user. Keep older backups private.\n'
         'Keep settings and private logs local. Never share them.\n'
         'To uninstall, stop tasks, quit the app and remove its extracted folder.\n'
         'Review optional browser hosts and shared Discord connections separately.\n'

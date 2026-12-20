@@ -1,5 +1,10 @@
 # Limdex Trades releases
 
+## 0.2.2
+
+- Protect saved credentials with Windows current-user encryption. Settings now show only whether a credential is present and let you replace or remove it.
+- Update both apps and the Credential Sync helper together. The new helper preserves protected settings when syncing.
+
 ## 0.2.1
 
 - Use 41 fixed drop detection levels for both providers and choose exceptions by item in settings.

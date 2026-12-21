@@ -1,5 +1,9 @@
 # Limdex Trades releases
 
+## 0.2.3
+
+- Restore Windows update checks after the move to the limdexapp GitHub account. Credential Sync and saved settings are unchanged.
+
 ## 0.2.2
 
 - Protect saved credentials with Windows current-user encryption. Settings now show only whether a credential is present and let you replace or remove it.

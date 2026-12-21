@@ -41,6 +41,16 @@ class UpdateTests(unittest.TestCase):
         self.exe.write_bytes(image())
         self.release = u.Release("2.10.3", "e"*40, "Review the new controls.")
 
+    def test_update_check_uses_the_current_repository_without_redirects(self):
+        with patch.object(u.request, "build_opener") as opener:
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = json.dumps(stable("v" + u.VERSION)).encode()
+            self.assertIsNone(u.latest())
+            opener.assert_called_once_with(u._NoRedirect)
+            request = opener.return_value.open.call_args.args[0]
+            self.assertEqual(request.full_url, "https://api.github.com/repos/limdexapp/limdex-trades/releases/latest")
+
     def test_ignores_old_equal_ambiguous_and_prerelease(self):
         self.assertIsNone(u.parse_release(stable("v"+u.VERSION)))
         self.assertIsNone(u.parse_release(stable("v0.0.0")))

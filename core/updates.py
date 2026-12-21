@@ -18,7 +18,7 @@ from urllib import error, request
 from urllib.parse import urlsplit
 import zipfile
 
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 REPOSITORY = "limdex-trades"
 EXECUTABLE = "UnifiedApp.exe"
 ARCHIVE = "trade-bot-ecosystem"

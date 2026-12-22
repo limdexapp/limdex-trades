@@ -49,6 +49,8 @@
     latest.hidden = !timestamp && !status?.error;
     latest.textContent = (status?.error ? "The last export attempt failed. " : "") +
       (timestamp ? "Last successful export " + formatTime(timestamp) + "." : "No successful export yet.");
+    settings.querySelector("[data-catalog-download]").textContent = status?.connection === "ready" || timestamp
+      ? "Check for updates" : "Get extension";
 
     for (const button of settings.querySelectorAll("[data-catalog-import]")) {
       const picker = button.closest(".drop-picker");

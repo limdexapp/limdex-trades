@@ -676,6 +676,7 @@ tr.row-excluded td { opacity:.4; }
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='buttons.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='drop-exclusions.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='extensions.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='scrollbars.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='queue-cards.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='review-cells.css') }}">
@@ -697,6 +698,7 @@ tr.row-excluded td { opacity:.4; }
   <div class="header-actions">
   <button class="btn btn-ghost" onclick="openSaveModal()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> Save</button>
   <button class="btn btn-ghost" onclick="openLoadModal()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Load</button>
+  <button class="btn btn-ghost" onclick="openSettings('extensions-catalog')" aria-label="Extensions"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 0 0-6z"/></svg></button>
   <button class="btn btn-ghost" onclick="openSettings()" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24" ><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" aria-label="Switch to light theme"><span id="themeLbl" aria-hidden="true"></span></button>
   </div>
@@ -865,11 +867,15 @@ tr.row-excluded td { opacity:.4; }
   </section>
 </main>
 
+{% include "extensions.html" %}
+
 <!-- full config editor -->
 <div class="modal-back" id="settingsOverlay">
   <div class="modal" role="dialog" aria-modal="true" aria-label="Settings">
     <div class="modal-top"><h3>Settings</h3>
       <button id="updateCheck" type="button" hidden aria-haspopup="dialog" aria-controls="updateDialog">Check for updates</button>
+      <button class="btn btn-ghost" type="button" onclick="openSettings('extensions-catalog')">Extensions</button>
+      <button class="btn btn-ghost" type="button" data-open-release onclick="TradesExtensions.showNotes()">What's New</button>
     </div>
 
     <div id="settingsBody"></div>
@@ -3383,6 +3389,11 @@ function rangeRow(range, buf, owner="drop_detection"){
     <button class="btn btn-ghost" aria-label="Remove drop detection range" onclick="this.closest('.rngrow').remove()"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>`;
 }
 function openSettings(section){
+  if($("settingsOverlay").classList.contains("open")){
+    if(section?.startsWith("extensions-")) TradesExtensions.reveal(section);
+    else if(section?.startsWith("finder-")) focusFinderList(section);
+    return;
+  }
   if(section==="recipients"){
     $("sendOptions").open=false;
     $("sendOptions").querySelector("summary").focus();
@@ -3406,6 +3417,7 @@ function openSettings(section){
         return editor(p, setGet(p));
       }).join("")).join("")}</details>`
     ).join("");
+    TradesExtensions.mount($("settingsBody"));
     SettingsItemPicker.mountAll($("settingsBody"), setGet);
     for(const field of $("settingsBody").querySelectorAll('input[type="password"]')){
       field.dataset.credential="true";
@@ -3426,10 +3438,21 @@ function openSettings(section){
       sender.open=true;
       sender.querySelector('[data-kind="recipient-limit"]').focus();
       sender.querySelector(".recipient-metrics").scrollIntoView({block:"nearest"});
-    }else $("settingsOverlay").querySelector("summary,button,input")?.focus();
+    }else if(section?.startsWith("extensions-")) TradesExtensions.reveal(section);
+    else if(section?.startsWith("finder-")) focusFinderList(section);
+    else $("settingsOverlay").querySelector("summary,button,input")?.focus();
   }).catch(()=>{ toast("Could not load settings - config unreadable."); });
 }
+function focusFinderList(section){
+  const owner = section.slice(7);
+  if(owner!=="upgrade" && owner!=="combo") return;
+  const field = $("settingsBody").querySelector('[data-path="finders.'+owner+'.whitelisted_ids"]');
+  if(!field) return;
+  field.closest("details").open=true;
+  field.querySelector("button")?.focus();
+}
 function closeSettings(){
+  TradesExtensions.close();
   SettingsItemPicker.close();
   window.DiscordNotifications?.close(); $("settingsOverlay").classList.remove("open");$("settingsBody").innerHTML="";state.settingsCfg=null;state.settingsReturnFocus?.focus(); }
 // Every overlay dismisses the same way: Escape, backdrop click, or its own
@@ -3446,7 +3469,7 @@ function closeTop(){
 }
 (function(){
   document.querySelectorAll(".modal-back").forEach(function(b){
-    b.addEventListener("mousedown", function(e){ if(e.target === b) closeTop(); });
+    b.addEventListener("mousedown", function(e){ if(e.target === b && !document.querySelector("dialog[open]")) closeTop(); });
   });
   const menus = document.querySelectorAll(".clear-menu,#queuedRecipes");
   for(const menu of menus){
@@ -3462,6 +3485,7 @@ function closeTop(){
     for(const menu of menus) if(menu.open && !menu.contains(e.target)) menu.open = false;
   });
   document.addEventListener("keydown", function(e){
+    if(document.querySelector("dialog[open]")) return;
     if(e.key === "Escape") closeTop();
     if(e.key!=="Tab") return;
     const modals=document.querySelectorAll(".modal-back.open"),modal=modals[modals.length-1];if(!modal) return;
@@ -3487,6 +3511,8 @@ function editor(path, val){
       <div class="drop-picker" data-path="${dp}" data-kind="items">
         <input type="text" id="${fid}" placeholder="Search catalog" autocomplete="off" maxlength="100"
           aria-label="Search catalog for ${label}" aria-controls="${fid}_results">
+        ${path.endsWith(".whitelisted_ids") && path.startsWith("finders.") ?
+          '<div class="finder-catalog-actions"><button type="button" class="btn btn-ghost" data-catalog-import>Set up Catalog</button><button type="button" class="btn btn-ghost" data-catalog-dismiss hidden>Dismiss tip</button><small data-catalog-tip hidden>Bring a shortlist from Catalog into this list.</small></div>' : ""}
         <div class="drop-matches" role="group" aria-label="Search results" id="${fid}_results" hidden></div>
         <div class="drop-selected" aria-label="Selected items" role="group" aria-live="polite"></div>
       </div></div>`;
@@ -3498,9 +3524,11 @@ function editor(path, val){
   }
   const secret = /cookie|secret|key|token|verification|webhook|roli_data/i.test(path);
   const type = secret ? "password" : "text";
+  const authenticatorHelp = path === "credentials.opt_secret" ?
+    '<div class="set-full-help"><small>A six-digit code changes regularly. This field uses a reusable setup key.</small><a rel="noopener" target="_blank" href="https://limdex.app/docs-trade-bot#roblox-verification">Watch 2FA guide</a></div>' : "";
   const clear = secret ? `<button type="button" class="btn btn-ghost" aria-pressed="false" aria-label="Clear saved ${label}" onclick="markSecretClear('${fid}',this)">Clear</button>` : "";
   const reveal=secret?`<button type="button" class="btn btn-ghost secret-eye" aria-label="Show ${label}" aria-pressed="false" onclick="toggleSettingsSecret('${fid}',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>`:"";
-  return `<div class="setrow"><label for="${fid}">${label}</label><div class="row" style="margin:0;flex:1"><input type="${type}" id="${fid}"${secret?' autocomplete="off" spellcheck="false"':""} data-path="${dp}" data-kind="scalar" data-wasnum="${typeof val==="number"?1:0}" data-wasnull="${val===null?1:0}" value="${esc(String(val ?? ""))}">${reveal}${clear}</div></div>`;
+  return `<div class="setrow"><label for="${fid}">${label}</label><div class="row" style="margin:0;flex:1"><input type="${type}" id="${fid}"${secret?' autocomplete="off" spellcheck="false"':""} data-path="${dp}" data-kind="scalar" data-wasnum="${typeof val==="number"?1:0}" data-wasnull="${val===null?1:0}" value="${esc(String(val ?? ""))}">${reveal}${clear}</div>${authenticatorHelp}</div>`;
 }
 function markSecretClear(id,button){
   const field=$(id), clear=button.getAttribute("aria-pressed")!=="true";
@@ -3510,9 +3538,18 @@ function markSecretClear(id,button){
   field.disabled=clear;
   $("settingsStatus").textContent=clear?"Save to remove this credential.":"";
 }
+const settingsRevealTimers = new WeakMap();
 function toggleSettingsSecret(id,button){
   const field=$(id),show=button.getAttribute("aria-pressed")!=="true";
+  clearTimeout(settingsRevealTimers.get(field));
+  if(show && field.value==="????????"){
+    $("settingsStatus").textContent="The saved value is masked. You can show a new value before saving.";
+    return;
+  }
   field.type=show?"text":"password";
+  if(show)settingsRevealTimers.set(field,setTimeout(()=>{
+    if(field.isConnected && button.getAttribute("aria-pressed")==="true")toggleSettingsSecret(id,button);
+  },20000));
   button.setAttribute("aria-pressed",String(show));
 
   button.setAttribute("aria-label",`${show?"Hide":"Show"} ${SET_LABELS[field.dataset.path]||"secret"}`);
@@ -3607,6 +3644,8 @@ async function saveSettings(){
         const [section,key]=el.dataset.path.split(".");
         const masked=clear.includes(el.dataset.path) ? "" :
           (root[section][key]?.trim() ? "••••••••" : state.settingsCfg[section][key] || "");
+        const eye = el.parentElement.querySelector(".secret-eye");
+        if(eye?.getAttribute("aria-pressed")==="true")toggleSettingsSecret(el.id,eye);
         if(el.value===root[section][key])el.value=masked;
         root[section][key]=masked;
         if(el.dataset.clear==="1")markSecretClear(el.id,el.parentElement.lastElementChild);
@@ -3655,6 +3694,7 @@ new ResizeObserver(()=>fitItemNames()).observe(document.documentElement);
 <script src="{{ url_for('static', filename='preparation-ui.js') }}"></script>
 <script src="{{ url_for('static', filename='progress-cells.js') }}"></script>
 <script src="{{ url_for('static', filename='match-cards.js') }}"></script>
+<script src="{{ url_for('static', filename='extensions.js') }}"></script>
 <script src="{{ url_for('static', filename='startup.js') }}"></script>
 </body>
 </html>

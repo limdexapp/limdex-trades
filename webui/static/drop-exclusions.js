@@ -113,6 +113,20 @@ window.SettingsItemPicker = (() => {
     const selected = new Set(initial.map(String).filter(validId));
     let expanded = false, ready = false, loading = false;
     host.selectedIds = () => Array.from(selected, Number);
+    host.replaceIds = ids => {
+      selected.clear();
+      ids.map(String).filter(validId).forEach(id => selected.add(id));
+      changed();
+    };
+    host.namesFor = async ids => {
+      try {
+        await index.load();
+      } catch {
+        return new Map();
+      }
+      return new Map(ids.filter(id => index.items.has(String(id)))
+        .map(id => [id, index.items.get(String(id)).name]));
+    };
 
     function changed() {
       dismiss();

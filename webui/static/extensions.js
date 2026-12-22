@@ -208,7 +208,7 @@
     void refresh();
   }
 
-  function close() {
+  function close(keepDraft) {
     ++refreshToken;
     if (diagnostics.open) diagnostics.close();
     if (confirmDialog.open) confirmDialog.close();
@@ -217,7 +217,7 @@
       notes.hidden = true;
       document.body.append(notes);
     }
-    settings = status = undefined;
+    if (!keepDraft) settings = status = undefined;
   }
 
   importDialog.addEventListener("close", () => {
@@ -294,5 +294,5 @@
   notes.querySelector("[data-dismiss-release]").onclick = dismissNotes;
   if (notes.dataset.auto === "true") notes.hidden = false;
 
-  window.TradesExtensions = {mount, reveal, close, showNotes};
+  window.TradesExtensions = {mount, reveal, close, refresh, showNotes};
 })();

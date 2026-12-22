@@ -879,6 +879,7 @@ tr.row-excluded td { opacity:.4; }
     </div>
 
     <div id="settingsBody"></div>
+    <div class="hint" id="settingsSecretStatus" role="status"></div>
     <div class="hint" id="settingsStatus"></div>
     <div class="nav">
       <button class="btn btn-ghost" onclick="closeSettings()">Close</button>
@@ -3388,6 +3389,17 @@ function rangeRow(range, buf, owner="drop_detection"){
     <input class="rbuf" type="text" data-kind="buffer" aria-label="Tolerance" inputmode="numeric" value="${esc(buf)}">
     <button class="btn btn-ghost" aria-label="Remove drop detection range" onclick="this.closest('.rngrow').remove()"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>`;
 }
+let settingsBaseline, settingsLoading = false, settingsSaving = false;
+function settingsValues(){
+  const fields = $("settingsBody").querySelectorAll("[data-path], .rngrow input");
+  return JSON.stringify([...fields].map(el=>[
+    el.dataset.path, el.dataset.clear === "1",
+    el.dataset.kind === "items" ? el.selectedIds() : el.type === "checkbox" ? el.checked : el.value
+  ]));
+}
+function keepSettingsDraft(){
+  return settingsSaving || (state.settingsCfg && settingsValues() !== settingsBaseline);
+}
 function openSettings(section){
   if($("settingsOverlay").classList.contains("open")){
     if(section?.startsWith("extensions-")) TradesExtensions.reveal(section);
@@ -3398,6 +3410,13 @@ function openSettings(section){
     $("sendOptions").open=false;
     $("sendOptions").querySelector("summary").focus();
   }
+  if(keepSettingsDraft()){
+    showSettings(section);
+    void TradesExtensions.refresh();
+    return;
+  }
+  if(settingsLoading) return;
+  settingsLoading = true;
   fetch("/api/config?full=1").then(r=>r.json()).then(cfg=>{
     state.settingsCfg = cfg;
     PricingState.inputsFor(state.pricing,"routility_usd").usd_options={...cfg.pricing.basis_inputs.routility_usd.usd_options};
@@ -3419,29 +3438,36 @@ function openSettings(section){
     ).join("");
     TradesExtensions.mount($("settingsBody"));
     SettingsItemPicker.mountAll($("settingsBody"), setGet);
-    for(const field of $("settingsBody").querySelectorAll('input[type="password"]')){
-      field.dataset.credential="true";
-      field.addEventListener("focus",()=>{if(field.value==="••••••••")field.select();});
+    for(const field of $("settingsBody").querySelectorAll("[data-credential]")){
+      field.addEventListener("focus",()=>{if(field.value===SETTINGS_SECRET_MASK)field.select();});
     }
     const discord = $("settingsBody").querySelector('[data-path="discord.bot_token"]');
     window.DiscordNotifications?.mount(discord?.closest("details"));
     const sender = $("settingsBody").querySelector('[data-path="filters.last_online_max_days"]').closest("details");
     mountRecipientMetrics(sender, cfg.filters || {});
     $("settingsStatus").textContent = "";
-    $("settingsOverlay").classList.add("open");
-    state.settingsReturnFocus=document.activeElement;
-    if(section==="inventory"){
-      const field=$("set_app_user_id");
-      field.closest("details").open=true;
-      field.focus();
-    }else if(section==="recipients"){
-      sender.open=true;
-      sender.querySelector('[data-kind="recipient-limit"]').focus();
-      sender.querySelector(".recipient-metrics").scrollIntoView({block:"nearest"});
-    }else if(section?.startsWith("extensions-")) TradesExtensions.reveal(section);
-    else if(section?.startsWith("finder-")) focusFinderList(section);
-    else $("settingsOverlay").querySelector("summary,button,input")?.focus();
-  }).catch(()=>{ toast("Could not load settings - config unreadable."); });
+    settingsBaseline = settingsValues();
+    showSettings(section);
+  }).catch(()=>{
+    state.settingsCfg = null;
+    toast("Could not load settings - config unreadable.");
+  }).finally(()=>{ settingsLoading = false; });
+}
+function showSettings(section){
+  state.settingsReturnFocus = document.activeElement;
+  $("settingsOverlay").classList.add("open");
+  if(section==="inventory"){
+    const field=$("set_app_user_id");
+    field.closest("details").open=true;
+    field.focus();
+  }else if(section==="recipients"){
+    const metrics = $("settingsBody").querySelector(".recipient-metrics");
+    metrics.closest("details").open = true;
+    metrics.querySelector('[data-kind="recipient-limit"]').focus();
+    metrics.scrollIntoView({block:"nearest"});
+  }else if(section?.startsWith("extensions-")) TradesExtensions.reveal(section);
+  else if(section?.startsWith("finder-")) focusFinderList(section);
+  else $("settingsOverlay").querySelector("summary,button,input")?.focus();
 }
 function focusFinderList(section){
   const owner = section.slice(7);
@@ -3452,9 +3478,20 @@ function focusFinderList(section){
   field.querySelector("button")?.focus();
 }
 function closeSettings(){
-  TradesExtensions.close();
-  SettingsItemPicker.close();
-  window.DiscordNotifications?.close(); $("settingsOverlay").classList.remove("open");$("settingsBody").innerHTML="";state.settingsCfg=null;state.settingsReturnFocus?.focus(); }
+  reMaskSettings();
+  const keepDraft = keepSettingsDraft();
+  TradesExtensions.close(keepDraft);
+  window.DiscordNotifications?.close();
+  $("settingsOverlay").classList.remove("open");
+  if(keepDraft){
+    for(const group of $("settingsBody").querySelectorAll("details[open]")) group.open = false;
+  }else{
+    SettingsItemPicker.close();
+    $("settingsBody").replaceChildren();
+    state.settingsCfg = null;
+  }
+  state.settingsReturnFocus?.focus();
+}
 // Every overlay dismisses the same way: Escape, backdrop click, or its own
 // close control. warnModal needs a real answer, so Escape means cancel there.
 const MODAL_CLOSERS = {settingsOverlay: closeSettings, saveOverlay: closeSaveModal,
@@ -3527,8 +3564,9 @@ function editor(path, val){
   const authenticatorHelp = path === "credentials.opt_secret" ?
     '<div class="set-full-help"><small>A six-digit code changes regularly. This field uses a reusable setup key.</small><a rel="noopener" target="_blank" href="https://limdex.app/docs-trade-bot#roblox-verification">Watch 2FA guide</a></div>' : "";
   const clear = secret ? `<button type="button" class="btn btn-ghost" aria-pressed="false" aria-label="Clear saved ${label}" onclick="markSecretClear('${fid}',this)">Clear</button>` : "";
-  const reveal=secret?`<button type="button" class="btn btn-ghost secret-eye" aria-label="Show ${label}" aria-pressed="false" onclick="toggleSettingsSecret('${fid}',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>`:"";
-  return `<div class="setrow"><label for="${fid}">${label}</label><div class="row" style="margin:0;flex:1"><input type="${type}" id="${fid}"${secret?' autocomplete="off" spellcheck="false"':""} data-path="${dp}" data-kind="scalar" data-wasnum="${typeof val==="number"?1:0}" data-wasnull="${val===null?1:0}" value="${esc(String(val ?? ""))}">${reveal}${clear}</div>${authenticatorHelp}</div>`;
+  const reveal = secret ? `<button type="button" class="btn btn-ghost secret-eye" aria-label="Show ${label}" aria-controls="${fid}" aria-pressed="false" onclick="toggleSettingsSecret('${fid}',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>` : "";
+  const value = secret ? (val ? SETTINGS_SECRET_MASK : "") : String(val ?? "");
+  return `<div class="setrow"><label for="${fid}">${label}</label><div class="row" style="margin:0;flex:1"><input type="${type}" id="${fid}"${secret?' data-credential autocomplete="off" spellcheck="false"':""} data-path="${dp}" data-kind="scalar" data-wasnum="${!secret && typeof val==="number"?1:0}" data-wasnull="${!secret && val===null?1:0}" value="${esc(value)}">${reveal}${clear}</div>${authenticatorHelp}</div>`;
 }
 function markSecretClear(id,button){
   const field=$(id), clear=button.getAttribute("aria-pressed")!=="true";
@@ -3536,24 +3574,33 @@ function markSecretClear(id,button){
   button.textContent=clear?"Undo clear":"Clear";
   field.dataset.clear=clear?"1":"0";
   field.disabled=clear;
+  const eye = field.parentElement.querySelector(".secret-eye");
+  if(eye.getAttribute("aria-pressed")==="true") toggleSettingsSecret(id, eye, false);
+  eye.disabled = clear;
   $("settingsStatus").textContent=clear?"Save to remove this credential.":"";
 }
-const settingsRevealTimers = new WeakMap();
-function toggleSettingsSecret(id,button){
-  const field=$(id),show=button.getAttribute("aria-pressed")!=="true";
-  clearTimeout(settingsRevealTimers.get(field));
-  if(show && field.value==="????????"){
-    $("settingsStatus").textContent="The saved value is masked. You can show a new value before saving.";
-    return;
-  }
-  field.type=show?"text":"password";
-  if(show)settingsRevealTimers.set(field,setTimeout(()=>{
-    if(field.isConnected && button.getAttribute("aria-pressed")==="true")toggleSettingsSecret(id,button);
-  },20000));
-  button.setAttribute("aria-pressed",String(show));
-
-  button.setAttribute("aria-label",`${show?"Hide":"Show"} ${SET_LABELS[field.dataset.path]||"secret"}`);
+const SETTINGS_SECRET_MASK = "••••••••";
+let settingsRevealTimer;
+function reMaskSettings(){
+  const eye = $("settingsBody").querySelector('.secret-eye[aria-pressed="true"]');
+  if(eye) toggleSettingsSecret(eye.getAttribute("aria-controls"), eye, false);
+  $("settingsSecretStatus").textContent = "";
 }
+function toggleSettingsSecret(id, button, show = button.getAttribute("aria-pressed") !== "true"){
+  const field = $(id);
+  if(show){
+    reMaskSettings();
+    if(field.value === SETTINGS_SECRET_MASK){
+      $("settingsSecretStatus").textContent = "Saved values stay masked. You can show a new value before saving.";
+      return;
+    }
+  }
+  field.type = show ? "text" : "password";
+  button.setAttribute("aria-pressed", String(show));
+  clearTimeout(settingsRevealTimer);
+  if(show) settingsRevealTimer = setTimeout(()=>toggleSettingsSecret(id, button, false), 15000);
+}
+window.addEventListener("blur", reMaskSettings);
 function settingsChanges(before,after){
   const changed={};
   for(const key of Object.keys(before||{})) if(!Object.hasOwn(after,key)) changed[key]=null;
@@ -3566,6 +3613,8 @@ function settingsChanges(before,after){
   return changed;
 }
 async function saveSettings(){
+  if(settingsSaving) return;
+  reMaskSettings();
   const root = JSON.parse(JSON.stringify(state.settingsCfg));
   for(const owner of ["drop_detection","routility_drop_detection"]){
     const rngRows=[...document.querySelectorAll(`#settingsBody .rngrow[data-owner="${owner}"]`)];
@@ -3589,6 +3638,8 @@ async function saveSettings(){
   const badFields = [];
   document.querySelectorAll("#settingsBody [data-path]").forEach(el=>{
     if(!el.dataset.path) return;
+    if(el.hasAttribute("data-credential") &&
+       (el.dataset.clear==="1" || !el.value.trim() || el.value===SETTINGS_SECRET_MASK)) return;
     let v;
     if(el.dataset.kind==="bool") v = el.checked;
     else if(el.dataset.kind==="items") v = el.selectedIds();
@@ -3633,25 +3684,30 @@ async function saveSettings(){
   try{
     const changes=settingsChanges(state.settingsCfg,root);
     const secrets=[...document.querySelectorAll('#settingsBody input[data-credential]')];
+    const submittedSecrets = new Map(secrets.map(el=>[el, el.value]));
     const clear=secrets.filter(el=>el.dataset.clear==="1").map(el=>el.dataset.path);
     if(clear.length)changes.clear_secrets=clear;
     if(!Object.keys(changes).length){$("settingsStatus").textContent="No changes to save.";return;}
+    const submitted = settingsValues();
+    settingsSaving = true;
     const r = await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(changes)});
     const failure = r.ok ? null : await r.json().catch(()=>null);
     $("settingsStatus").textContent = r.ok ? "Saved." : failure?.error || `Save failed (HTTP ${r.status}).`;
     if(r.ok){
+      const hasNewEdits = settingsValues() !== submitted;
       for(const el of secrets){
         const [section,key]=el.dataset.path.split(".");
         const masked=clear.includes(el.dataset.path) ? "" :
-          (root[section][key]?.trim() ? "••••••••" : state.settingsCfg[section][key] || "");
+          (root[section][key]?.trim() ? SETTINGS_SECRET_MASK : state.settingsCfg[section][key] || "");
         const eye = el.parentElement.querySelector(".secret-eye");
-        if(eye?.getAttribute("aria-pressed")==="true")toggleSettingsSecret(el.id,eye);
-        if(el.value===root[section][key])el.value=masked;
+        if(eye.getAttribute("aria-pressed")==="true")toggleSettingsSecret(el.id,eye,false);
+        if(el.value===submittedSecrets.get(el))el.value=masked;
         root[section][key]=masked;
-        if(el.dataset.clear==="1")markSecretClear(el.id,el.parentElement.lastElementChild);
+        if(clear.includes(el.dataset.path) && el.dataset.clear==="1")markSecretClear(el.id,el.parentElement.lastElementChild);
       }
       $("settingsStatus").textContent="Saved.";
       state.settingsCfg=root;
+      if(!hasNewEdits) settingsBaseline = settingsValues();
       // First-run edits can be corrected until the first inventory request.
       if((!state.userId || pendingFirstId) && Object.hasOwn(changes.app||{}, "user_id")){
         state.userId=root.app.user_id;
@@ -3667,6 +3723,7 @@ async function saveSettings(){
     }
     quickCfg = null; syncQuickSettings();
   }catch(e){ $("settingsStatus").textContent = "Save failed: "+e; }
+  finally{ settingsSaving = false; }
 }
 </script>
 <script>

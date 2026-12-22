@@ -1,5 +1,6 @@
 """Exercise credential controls without opening a real profile or connecting to providers."""
 import unittest
+from urllib.parse import urlsplit
 
 from playwright.sync_api import expect
 
@@ -9,6 +10,7 @@ from tests import test_startup_ui as fixtures
 class CredentialSettingsTests(unittest.TestCase):
     setUpClass = classmethod(fixtures.StartupUITests.setUpClass.__func__)
     tearDownClass = classmethod(fixtures.StartupUITests.tearDownClass.__func__)
+
     def setUp(self):
         startup = fixtures.StartupUITests()
         startup.browser = self.browser
@@ -44,6 +46,8 @@ class CredentialSettingsTests(unittest.TestCase):
 
     def test_saved_placeholders_are_never_revealed_or_submitted_by_the_eye(self):
         page = self.page
+        requests = []
+        page.on("request", lambda req: requests.append(req))
         for field, label in (("set_credentials_roblox_cookie", "Roblox Cookie"),
                              ("set_rolimons_roli_data", "Rolimons _RoliData")):
             eye = page.get_by_role("button", name="Show " + label, exact=True)
@@ -51,9 +55,40 @@ class CredentialSettingsTests(unittest.TestCase):
             expect(eye).to_have_attribute("aria-pressed", "false")
             expect(page.locator("#" + field)).to_have_attribute("type", "password")
             expect(page.locator("#settingsSecretStatus")).to_contain_text("Saved values stay masked.")
+        self.assertNotIn("/api/config", [urlsplit(req.url).path for req in requests])
         page.get_by_role("button", name="Save changes", exact=True).click()
         expect(page.locator("#settingsStatus")).to_have_text("No changes to save.")
         self.assertEqual(self.saved_patches, [])
+
+    def test_cancel_clear_and_close_keep_the_saved_placeholder_and_draft_masked(self):
+        page = self.page
+        requests = []
+        page.on("request", lambda req: requests.append(req))
+        saved = page.locator("#set_credentials_roblox_cookie")
+        saved_eye = page.get_by_role("button", name="Show Roblox Cookie", exact=True)
+        clear = page.get_by_role("button", name="Clear saved Roblox Cookie", exact=True)
+        clear.click()
+        expect(saved_eye).to_be_disabled()
+        clear.click()
+        expect(saved_eye).to_be_enabled()
+        expect(saved).to_have_value("•" * 8)
+        expect(saved).to_have_attribute("type", "password")
+
+        key = page.locator("#set_credentials_roblox_cloud_api_key")
+        eye = page.get_by_role("button", name="Show Roblox Cloud API Key", exact=True)
+        draft = "fixture-trades-unsaved-private"
+        key.fill(draft)
+        eye.click()
+        expect(key).to_have_attribute("type", "text")
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        expect(key).to_have_attribute("type", "password")
+        eye.click()
+        page.locator("#settingsOverlay").dispatch_event("mousedown")
+        expect(page.locator("#settingsOverlay")).to_be_hidden()
+        expect(key).to_have_attribute("type", "password")
+        expect(key).to_have_value(draft)
+        self.assertNotIn("/api/config", [urlsplit(req.url).path for req in requests])
+        self.assertFalse(any(draft in (req.post_data or "") for req in requests))
 
     def test_single_draft_timeout_close_reopen_and_save(self):
         page = self.page

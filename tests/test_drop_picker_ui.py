@@ -149,7 +149,7 @@ class DropPickerTests(unittest.TestCase):
         self.assertEqual(self.settings.locator(".drop-picker").count(), 6)
         expected = {}
         for mode, title in (("combo", "Downgrade"), ("upgrade", "Upgrade")):
-            group = self.settings.locator("details").filter(has_text=title)
+            group = self.settings.locator("details").filter(has=self.page.get_by_text(title, exact=True))
             group.locator("summary").click()
             excluded = group.locator("#set_finders_" + mode + "_blacklisted_ids")
             included = group.locator("#set_finders_" + mode + "_whitelisted_ids")

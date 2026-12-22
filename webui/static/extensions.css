@@ -24,6 +24,7 @@
 .release-notes ul { margin: 0; padding-left: 20px; }
 .release-notes li { margin: 6px 0; }
 .release-notes .text-button { font: inherit; padding: 0; border: 0; background: transparent; cursor: pointer; }
+@media(max-width:740px) { #extensionsShortcut { display: none; } }
 #settingsOverlay .modal-top { flex-wrap: wrap; gap: 6px; }
 #settingsOverlay .setrow:has(.set-full-help) { flex-wrap: wrap; }
 #settingsOverlay .set-full-help { flex-basis: 100%; }

@@ -1,5 +1,11 @@
 # Limdex Trades releases
 
+## 0.2.4
+
+- Review Catalog exports in the Upgrade and Downgrade Only include lists before saving. Each list stays separate.
+- Check the Catalog connection in Settings and open the Roblox verification guide beside the authenticator field.
+- Read What's New from Settings and preview local diagnostic text before copying.
+
 ## 0.2.3
 
 - Restore Windows update checks after the move to the limdexapp GitHub account. Credential Sync and saved settings are unchanged.

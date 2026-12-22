@@ -86,7 +86,7 @@ class TestMainEntryOptIn(unittest.TestCase):
         here = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, "..", "main.py"),
                   encoding="utf-8") as fh:
-            self.assertIn("create_app(warm_context=True)", fh.read())
+            self.assertIn("create_app(warm_context=not _OFFLINE_CHECK, prior_install=prior_install)", fh.read())
         with open(srv.__file__, encoding="utf-8") as fh:
             self.assertIn("create_app(warm_context=True).run(", fh.read())
 

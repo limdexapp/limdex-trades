@@ -74,12 +74,10 @@ def prepare(executable, arch):
         'Keep new installations away from older data and legacy scripts to avoid automatic import.\n'
         f'Extract the entire ZIP into a fresh writable folder, then open {executable}.\n'
         'Startup may contact providers. Use only your own account and leave optional helpers off.\n'
-        'For the optional integration, extract this ZIP into ' +
-        ('Trade Bot Ecosystem\\dist.\n' if TRADE else 'Rolimons Ecosystem\\dist.\n') +
         'Keep the executable beside its _internal folder. Enter your own settings in the app.\n'
-        'For an upgrade, close the app and back up the entire old folder first.\n'
-        'Copy only the required data to a fresh installation. To roll back, restore the entire backup.\n'
-        'Update both apps and Credential Sync 1.2.2 together before syncing.\n'
+        'For an upgrade, close the app and privately back up the old program and settings.\n'
+        'To roll back, restore the previous program files. Preserve current settings and lists.\n'
+        'Keep current settings when rolling back so older backups cannot restore removed credentials.\n'
         'Windows protects saved credentials for your Windows user. Keep older backups private.\n'
         'Keep settings and private logs local. Never share them.\n'
         'To uninstall, stop tasks, quit the app and remove its extracted folder.\n'

@@ -274,10 +274,11 @@ def _run_app():
     _redirect_output_to_log()
     logging.getLogger('werkzeug').setLevel(logging.ERROR)  # silence /api poll spam
     from core import config as core_config
+    prior_install = os.path.isfile(core_config.config_path())
     cfg = core_config.ensure_ready()
 
     port = 5000
-    app = create_app() if _OFFLINE_CHECK else create_app(warm_context=True)
+    app = create_app(warm_context=not _OFFLINE_CHECK, prior_install=prior_install)
     if _LOCAL_ONLY:
         offline_check.local_content(app)
     from werkzeug.serving import make_server

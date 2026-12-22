@@ -19,7 +19,8 @@ from decimal import Decimal, InvalidOperation
 from flask import Flask, g, jsonify, request, render_template, Response, make_response, send_file
 
 from core import config as core_config, secure_settings
-from core import recipient_metrics, state
+from core import catalog_transfer, recipient_metrics, state
+from core.updates import VERSION
 from core import workspace
 from gate import ccid_gate
 from finders import combo_finder, drop_detection, upgrade_finder
@@ -682,7 +683,7 @@ def _same_origin_write():
             and request.headers.get("Origin", request.host_url[:-1]) == request.host_url[:-1])
 
 
-def create_app(*, warm_context=False):
+def create_app(*, warm_context=False, prior_install=None):
     app = Flask(__name__)
     from webui import discord_connections
     discord_connections.register(app)
@@ -717,9 +718,47 @@ def create_app(*, warm_context=False):
             theme = "dark"
         startup_config = {key: cfg[key] for key in ('pricing', 'finders', 'filters', 'trading_limits') if key in cfg}
         startup_config['app'] = {key: cfg.get('app', {}).get(key) for key in ('theme', 'user_id')}
-        resp = make_response(render_template("index.html", theme=theme, startup_config=startup_config))
+        if prior_install is False:
+            try:
+                release_marker().touch(exist_ok=True)
+            except OSError:
+                pass
+        note = bool(prior_install and not _release_dismissed())
+        resp = make_response(render_template("index.html", theme=theme, startup_config=startup_config,
+                                             release_version=VERSION, show_release_notes=note))
         resp.headers["Cache-Control"] = "no-store"
         return resp
+
+    def release_marker():
+        from pathlib import Path
+        return Path(core_config.data_dir()) / f".release-notes-{VERSION}"
+
+    def _release_dismissed():
+        return release_marker().is_file()
+
+    @app.post("/api/release-notes/dismiss")
+    def dismiss_release_notes():
+        try:
+            release_marker().touch(exist_ok=True)
+        except OSError:
+            return jsonify({"ok": False}), 503
+        return jsonify({"ok": True})
+
+    @app.get("/api/extensions/catalog")
+    def catalog_extension():
+        return jsonify(catalog_transfer.latest()), 200, {"Cache-Control": "no-store"}
+
+    @app.get("/api/extensions/diagnostics")
+    def extension_diagnostics():
+        import platform
+        arch = platform.machine().lower()
+        arch = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64",
+                "aarch64": "arm64", "x86": "x86", "i386": "x86"}.get(arch, "unknown")
+        catalog = catalog_transfer.latest()
+        return jsonify({"product": "Limdex Trades", "version": VERSION, "architecture": arch,
+                        "catalog_connection": catalog["connection"],
+                        "catalog_export": "available" if catalog["snapshot"] else "none",
+                        "catalog_error": catalog["error"] or "none"}), 200, {"Cache-Control": "no-store"}
 
     def current_workspace():
         raw = workspace.read()

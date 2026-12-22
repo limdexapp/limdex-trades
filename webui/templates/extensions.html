@@ -1,0 +1,72 @@
+<template id="extensionsTemplate">
+  <details class="extension-section">
+    <summary>Extensions</summary>
+    <div class="extension-cards">
+      <article id="extension-catalog" tabindex="-1">
+        <h4>Catalog</h4>
+        <p>Bring Catalog results into an Upgrade or Downgrade list.</p>
+        <p data-catalog-connection role="status">Checking connection?</p>
+        <p data-catalog-latest hidden></p>
+        <div class="extension-actions">
+          <a href="https://limdex.app/extensions#catalog" target="_blank" rel="noopener">Get extension</a>
+          <a href="https://limdex.app/docs-catalog#catalog-repair" target="_blank" rel="noopener">Repair installation</a>
+          <a href="https://limdex.app/docs-catalog#catalog-import" target="_blank" rel="noopener">Watch guide</a>
+          <button class="btn btn-ghost" data-check-catalog type="button">Check connection</button>
+        </div>
+      </article>
+      <article id="extension-credential-sync" tabindex="-1">
+        <h4>Credential Sync</h4>
+        <p>Optional connection for Roblox and Rolimons in Trades.</p>
+        <div class="extension-actions">
+          <a href="https://limdex.app/extensions#credential-sync" target="_blank" rel="noopener">Get extension</a>
+          <button class="btn btn-ghost" type="button" data-extension-diagnostics>Copy diagnostics</button>
+        </div>
+      </article>
+    </div>
+  </details>
+</template>
+
+<aside id="releaseNotes" class="release-notes" aria-labelledby="releaseTitle" data-auto="{{ 'true' if show_release_notes else 'false' }}" hidden>
+  <div class="extension-actions">
+    <h2 id="releaseTitle" tabindex="-1">What's New in {{ release_version }}</h2>
+    <button class="btn btn-ghost" type="button" data-dismiss-release aria-label="Dismiss What's New">?</button>
+  </div>
+  <ul>
+    <li><button class="text-button" type="button" data-notes-settings="finder-upgrade">Import Catalog results into Upgrade or Downgrade</button> and review the list before saving.</li>
+    <li><button class="text-button" type="button" data-notes-settings="extensions-catalog">Check your Catalog connection in Extensions</button>.</li>
+    <li><a href="https://limdex.app/docs-trade-bot#roblox-verification" target="_blank" rel="noopener">Find your Roblox verification code</a>.</li>
+  </ul>
+</aside>
+
+<dialog id="catalogImportDialog" class="trade-extension-dialog" aria-labelledby="catalogImportTitle">
+  <h3 id="catalogImportTitle" tabindex="-1"></h3>
+  <p id="catalogImportStatus" role="status"></p>
+  <p id="catalogImportNew" role="status" hidden>A newer export is available. Close and reopen this preview to review it.</p>
+  <p id="catalogImportWarnings" hidden></p>
+  <ul id="catalogImportItems" aria-label="Catalog export items" class="catalog-preview-items"></ul>
+  <div class="extension-actions">
+    <button type="button" class="btn btn-primary" id="catalogImportAdd">Add to existing</button>
+    <button type="button" class="btn btn-ghost" id="catalogImportReplace">Replace list</button>
+    <a href="https://limdex.app/docs-catalog#catalog-import" target="_blank" rel="noopener">Watch guide</a>
+    <button type="button" class="btn btn-ghost" data-close-import>Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="catalogReplaceDialog" class="trade-extension-dialog" aria-labelledby="catalogReplaceTitle">
+  <h3 id="catalogReplaceTitle" tabindex="-1">Replace the Only include list?</h3>
+  <p id="catalogReplaceCounts"></p>
+  <div class="extension-actions">
+    <button type="button" class="btn btn-ghost" data-close-replace autofocus>Back</button>
+    <button type="button" class="btn btn-primary" id="catalogImportConfirm">Confirm replacement</button>
+  </div>
+</dialog>
+
+<dialog id="tradesDiagnostics" class="trade-extension-dialog" aria-labelledby="tradesDiagnosticsTitle">
+  <h3 id="tradesDiagnosticsTitle">Diagnostics preview</h3>
+  <pre id="tradesDiagnosticsText" tabindex="0"></pre>
+  <p id="tradesDiagnosticsStatus" role="status"></p>
+  <div class="extension-actions">
+    <button type="button" class="btn btn-primary" data-confirm-diagnostics>Copy to clipboard</button>
+    <button type="button" class="btn btn-ghost" data-close-diagnostics>Close</button>
+  </div>
+</dialog>

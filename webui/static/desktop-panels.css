@@ -72,14 +72,50 @@
   .extension-toggle::after { grid-column:2; grid-row:1/3 }
 }
 
-.sync-actions { display:flex; justify-content:flex-end; align-items:center; gap:4px; margin-top:10px; border-top:1px solid var(--border); padding-top:8px }
-.quiet-action,.guide-icon {
-  display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:30px;
-  padding:4px 8px; border:0; border-radius:6px; color:var(--muted); background:transparent;
-  font:500 13px/1.4 var(--sans); text-decoration:none; cursor:pointer; box-sizing:border-box;
+
+.setup-actions { display:inline-flex; gap:5px; align-items:center; flex-wrap:wrap }
+.setup-actions[hidden], .setup-actions [hidden], .catalog-review [hidden], .catalog-import[hidden] { display:none!important }
+.setup-actions .btn-ghost { background:var(--panel); color:var(--text); border:1px solid var(--border) }
+.setup-actions .btn, .catalog-import { display:inline-flex; gap:6px; align-items:center; justify-content:center }
+.sync-actions { display:flex; justify-content:flex-end; margin-top:10px }
+.sync-actions .guide-icon { border:1px solid var(--border); width:34px; height:34px }
+.guide-icon { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:7px; color:var(--muted); box-sizing:border-box }
+.guide-icon:hover { color:var(--accent); background:var(--panel) }
+:is(.setup-actions button,.guide-icon,.catalog-import,.catalog-review :is(input,button,select,ul)):focus-visible { outline:2px solid var(--accent); outline-offset:2px; box-shadow:none }
+#extensionsDialog .extension-links { gap:6px }
+#extensionsDialog .extension-links :is(a,.check-link) { border:1px solid var(--border); border-radius:7px; padding:6px 9px; color:var(--text); font-weight:500; text-decoration:none }
+#extensionsDialog .extension-links :is(a,.check-link):hover { background:var(--panel) }
+#extensionsDialog .extension-links a:first-child { background:var(--fill); color:var(--on-fill); border-color:transparent }
+.catalog-review { box-sizing:border-box; margin:auto; border:1px solid var(--border); border-radius:12px; padding:18px; background:var(--card); color:var(--text); width:min(560px,100vw - 32px); max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain }
+.catalog-review::backdrop { background:rgb(0 0 0 / 47%) }
+body:has(#catalogReplaceDialog[open]) #catalogImportDialog { visibility:hidden }
+body:has(#catalogReplaceDialog[open]) #catalogImportDialog::backdrop { background:transparent }
+.catalog-review h3 { margin:0; font-size:16px; line-height:1.4 }
+#catalogImportTitle:focus { outline:none; box-shadow:none }
+.catalog-review p { margin:4px 0; color:var(--muted); font-size:13px }
+#catalogImportNew,#catalogImportWarnings { color:var(--text) }
+.catalog-review .review-actions,.catalog-tools,#catalogPager { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.catalog-review .review-actions { margin-top:14px; justify-content:flex-end }
+#catalogImportAdd { margin-right:auto }
+#catalogImportDialog:has(#catalogSearch:not([hidden])) { width:min(780px,100vw - 32px) }
+.catalog-tools:has(input:not([hidden])) { margin:12px 0 }
+#catalogSearch,#catalogPages { font:inherit; font-size:13px; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:7px; padding:7px 9px; height:34px; box-sizing:border-box }
+#catalogSearch { min-width:0; flex:1 1 170px }
+#catalogPager { gap:4px }
+#catalogPager button { font-size:20px; height:34px; width:34px; line-height:1; padding:0; background:transparent; border:1px solid var(--border); color:var(--text) }
+#catalogPager button:disabled { opacity:.4 }
+#catalogImportItems { display:grid; margin:12px 0; list-style:none; padding:0; overflow:auto; overscroll-behavior:contain; max-height:clamp(80px,100dvh - 284px,420px); column-gap:22px; scroll-padding:4px }
+#catalogImportItems:empty { display:none }
+#catalogImportItems li { display:flex; min-width:0; align-items:center; gap:10px; height:36px; border-top:1px solid var(--border); font-size:13px }
+#catalogImportItems li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#catalogImportItems small { margin-left:auto; white-space:nowrap; font-size:12px; font-variant-numeric:tabular-nums; color:var(--muted) }
+#catalogImportItems .skipped { color:var(--muted) }
+@media(min-width:720px){ #catalogImportDialog:has(#catalogSearch:not([hidden])) ul { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media(max-width:550px){
+  .catalog-review { padding:12px }
+  .catalog-review .review-actions { gap:5px }
+  .catalog-review .review-actions .btn { padding:7px 8px; font-size:12px }
+  #catalogPager { justify-content:space-between; width:100% }
+  #catalogPages { flex:auto }
+  #catalogImportItems { max-height:clamp(60px,100dvh - 330px,350px) }
 }
-.guide-icon { width:30px; padding:0 }
-.quiet-action:is(:hover,:focus-visible),.guide-icon:is(:hover,:focus-visible) { color:var(--accent); background:var(--panel) }
-.catalog-import { display:inline-flex; gap:7px; align-items:center; justify-content:center }
-:is(.quiet-action,.guide-icon,.catalog-import):focus-visible { outline:2px solid var(--accent); outline-offset:2px; box-shadow:none }
-#settingsOverlay [data-catalog-import]:focus-visible { outline-offset:0; border-color:transparent; box-shadow:none }

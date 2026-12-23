@@ -8,8 +8,7 @@
   const extensions = get("extensionsDialog");
   let settings;
   let status;
-  let openPreview;
-  let timer;
+  let catalogTimer;
   let refreshToken = 0;
   let syncStatus;
   let syncTimer;
@@ -23,11 +22,24 @@
 
   const formatTime = stamp => new Date(stamp * 1000).toLocaleString();
   const pathFor = picker => picker.dataset.path;
-  const conflictsFor = picker => {
-    const path = pathFor(picker).replace("whitelisted_ids", "blacklisted_ids");
-    const excluded = settings.querySelector('[data-path="' + path + '"]');
-    return new Set(excluded?.selectedIds() ?? []);
-  };
+  function drawFinderActions() {
+    if (!settings) return;
+    const available = status?.connection === "ready" || !!status?.snapshot?.ids?.length;
+    for (const button of settings.querySelectorAll("[data-catalog-import]")) {
+      const picker = button.closest(".drop-picker");
+      const setup = picker.querySelector(".setup-actions");
+      button.hidden = !available;
+      if (!setup) continue;
+      const key = pathFor(picker).split(".")[1] + "-catalog";
+      const close = setup.querySelector("[data-dismiss-setup]");
+      setup.hidden = available || SetupPrompt.dismissed(key);
+      close.onclick = () => {
+        SetupPrompt.dismiss(key);
+        setup.hidden = true;
+        picker.querySelector("input").focus();
+      };
+    }
+  }
 
   function showStatus(kind, state, message, help) {
     const label = extensions.querySelector("[data-" + kind + "-connection]");
@@ -40,6 +52,7 @@
   }
 
   function displayConnection(message) {
+    if (!message || !status) drawFinderActions();
     const latest = extensions.querySelector("[data-catalog-latest]");
     showStatus("catalog", status?.connection, message, {
       ready: "Import items into Upgrade or Downgrade.",
@@ -59,14 +72,11 @@
     const token = ++refreshToken;
     if (interactive) displayConnection("Checking…");
     try {
-      const next = await request("/api/extensions/catalog");
+      const next = await request("/api/extensions/catalog", {signal:AbortSignal.timeout(5000)});
       if (token === refreshToken) {
         status = next;
         displayConnection();
-        const frozen = openPreview?.snapshot?.revision;
-        if (openPreview && next.snapshot?.revision && frozen !== next.snapshot.revision) {
-          get("catalogImportNew").hidden = false;
-        }
+        CatalogReview.observe(next.snapshot?.revision);
       }
       return next;
     } catch {
@@ -78,6 +88,9 @@
   function displayCredentialSync(message) {
     const card = get("extension-credential-sync");
     const ready = syncStatus?.connection === "ready";
+    const group = settings?.querySelector(".sync-actions");
+    if (group && (!message || !syncStatus?.connection)) SetupPrompt.update(group, "trades-sync", ready,
+      "Set up Credential Sync", "Manage sync", group.closest("details").querySelector("summary"));
     showStatus("sync", syncStatus?.connection, message, {
       ready: "Manage sync in Chrome.",
       detected: "Repair the installation and confirm the Trades folder.",
@@ -109,6 +122,9 @@
   }
 
   function open() {
+    clearInterval(catalogTimer);
+    clearInterval(syncTimer);
+    catalogTimer = setInterval(() => { if (!document.hidden && !importDialog.open) void refresh(); }, 15000);
     syncStatus = undefined;
     void refreshCredentialSync(true);
     syncTimer = setInterval(refreshCredentialSync, 15000);
@@ -150,93 +166,25 @@
   extensions.querySelector("[data-check-sync]").onclick = () => refreshCredentialSync(true);
   extensions.querySelector("[data-check-catalog]").onclick = () => refresh(true);
 
-  function drawItems(preview) {
-    const target = get("catalogImportItems");
-    const warnings = get("catalogImportWarnings");
-    const ids = preview.snapshot?.ids ?? [];
-    const excluded = conflictsFor(preview.picker);
-    const blocked = ids.filter(id => excluded.has(id)).length;
-    const invalid = preview.snapshot?.invalid ?? 0;
-    warnings.textContent = [
-      invalid ? invalid + " invalid " + (invalid === 1 ? "ID skipped." : "IDs skipped.") : "",
-      blocked ? blocked + " " + (blocked === 1 ? "item conflicts" : "items conflict") + " with Excluded items and will be skipped." : ""
-    ].filter(Boolean).join(" ");
-    warnings.hidden = !warnings.textContent;
-    const canUse = ids.length > blocked;
-    get("catalogImportAdd").hidden = get("catalogImportReplace").hidden = !canUse;
-    function appendPage(start) {
-      const end = Math.min(start + 80, ids.length);
-      const group = document.createDocumentFragment();
-      for (const id of ids.slice(start, end)) {
-        const row = document.createElement("li");
-        const span = document.createElement("span");
-        const name = preview.names.get(id);
-        row.textContent = name ? name + " " : "";
-        span.textContent = "ID " + id + (excluded.has(id) ? " · conflicts with Excluded items" : "");
-        row.append(span);
-        group.append(row);
+  function begin(picker) {
+    const path = pathFor(picker);
+    const mode = path.includes(".upgrade.") ? "Upgrade" : "Downgrade";
+    const blacklist = path.endsWith(".blacklisted_ids");
+    const label = blacklist ? "Excluded items" : "Only include";
+    const otherPath = path.replace(/(blacklisted|whitelisted)_ids$/, blacklist ? "whitelisted_ids" : "blacklisted_ids");
+    const opposite = settings.querySelector('[data-path="' + otherPath + '"]');
+    clearInterval(previewTimer);
+    previewTimer = setInterval(refresh, 3500);
+    CatalogReview.open({
+      title: mode + " \u00b7 " + label, label,
+      other: blacklist ? "Only include" : "Excluded items",
+      blocked: new Set(opposite.selectedIds()),
+      read: refresh, selectedIds: picker.selectedIds, namesFor: picker.namesFor,
+      replaceIds(ids) {
+        picker.replaceIds(ids);
+        get("settingsStatus").textContent = "Unsaved changes";
       }
-      if (end < ids.length) {
-        const more = document.createElement("li");
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "btn btn-ghost";
-        button.textContent = "Show more (" + (ids.length - end) + " left)";
-        button.onclick = () => {
-          more.remove();
-          appendPage(end);
-          target.children[end]?.setAttribute("tabindex", "-1");
-          target.children[end]?.focus();
-        };
-        more.append(button);
-        group.append(more);
-      }
-      target.append(group);
-    }
-    target.replaceChildren();
-    if (ids.length) appendPage(0);
-  }
-
-  async function begin(picker) {
-    if (importDialog.open || !picker.isConnected) return;
-    const title = pathFor(picker).includes(".upgrade.") ? "Upgrade" : "Downgrade";
-    const preview = {picker, names: new Map(), snapshot: null};
-    openPreview = preview;
-    get("catalogImportTitle").textContent = "Import from Catalog · " + title;
-    get("catalogImportStatus").textContent = "Checking for an export…";
-    get("catalogImportNew").hidden = true;
-    get("catalogImportSetup").hidden = true;
-    drawItems(preview);
-    importDialog.showModal();
-    get("catalogImportTitle").focus();
-    const next = await refresh();
-    if (openPreview !== preview) return;
-    preview.snapshot = next?.snapshot;
-    get("catalogImportSetup").hidden = !!preview.snapshot?.ids.length;
-    get("catalogImportNew").hidden = true;
-    get("catalogImportStatus").textContent = !next ? "Could not check the export. Close this preview and try again." :
-      !preview.snapshot?.ids.length ? "No export yet. Choose Export to Limdex in Catalog." :
-      preview.snapshot.ids.length + (preview.snapshot.ids.length === 1 ? " item" : " items") +
-        " · " + formatTime(preview.snapshot.saved_at) +
-        (next.error ? ". The last export attempt failed. This is the last successful export." : ".");
-    drawItems(preview);
-    timer = setInterval(refresh, 3500);
-    if (!preview.snapshot?.ids.length) return;
-    preview.names = await picker.namesFor(preview.snapshot.ids);
-    if (openPreview === preview && !get("catalogImportItems").contains(document.activeElement)) drawItems(preview);
-  }
-
-  function apply(replace) {
-    if (!openPreview?.snapshot) return;
-    const {picker, snapshot} = openPreview;
-    const excluded = conflictsFor(picker);
-    const permitted = snapshot.ids.filter(id => !excluded.has(id));
-    if (!permitted.length) return;
-    const ids = replace ? permitted : [...new Set([...picker.selectedIds(), ...permitted])];
-    if (confirmDialog.open) confirmDialog.close();
-    importDialog.close();
-    picker.replaceIds(ids);
-    get("settingsStatus").textContent = "Unsaved changes";
+    });
   }
 
   function mount(body) {
@@ -246,6 +194,9 @@
     credentials.append(get("credentialSyncActions").content.cloneNode(true));
     const syncButton = credentials.querySelector("[data-sync-settings]");
     syncButton.onclick = () => reveal("extensions-credential-sync");
+    for (const button of body.querySelectorAll("[data-catalog-setup]")) {
+      button.onclick = () => reveal("extensions-catalog");
+    }
     for (const button of body.querySelectorAll("[data-catalog-import]")) {
       button.onclick = () => begin(button.closest(".drop-picker"));
     }
@@ -257,6 +208,7 @@
     ++refreshToken;
     ++syncRefreshToken;
     clearInterval(syncTimer);
+    clearInterval(catalogTimer);
     if (confirmDialog.open) confirmDialog.close();
     if (importDialog.open) importDialog.close();
     if (notes.closest("#settingsOverlay")) {
@@ -266,28 +218,10 @@
     if (!keepDraft) settings = status = undefined;
   }
 
+  let previewTimer;
   importDialog.addEventListener("close", () => {
-    if (importDialog.open) return;
-    clearInterval(timer);
-    openPreview = undefined;
+    if (!importDialog.open) clearInterval(previewTimer);
   });
-  importDialog.querySelector("[data-close-import]").onclick = () => importDialog.close();
-  confirmDialog.querySelector("[data-close-replace]").onclick = () => confirmDialog.close();
-  get("catalogImportAdd").onclick = () => apply(false);
-  get("catalogImportReplace").onclick = () => {
-    if (!openPreview?.snapshot) return;
-    const picker = openPreview.picker;
-    const excluded = conflictsFor(picker);
-    const count = openPreview.snapshot.ids.filter(id => !excluded.has(id)).length;
-    get("catalogReplaceCounts").textContent = picker.selectedIds().length + " selected now, " + count + " after replacement.";
-    confirmDialog.showModal();
-  };
-  get("catalogImportConfirm").onclick = () => apply(true);
-
-  get("catalogImportSetup").onclick = () => {
-    importDialog.close();
-    reveal("extensions-catalog");
-  };
 
   function showNotes() {
     if (get("settingsOverlay").classList.contains("open")) get("settingsBody").before(notes);

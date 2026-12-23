@@ -121,11 +121,11 @@ class DropPickerTests(unittest.TestCase):
                 preview = p.locator("#catalogImportDialog")
                 expect(preview.locator("h3")).to_be_focused()
                 items = preview.get_by_role("list", name="Catalog export items")
-                expect(items.locator("li")).to_have_count(80)
+                expect(items.locator("li")).to_have_count(40)
                 expect(preview.get_by_role("button", name="Cancel")).to_be_in_viewport()
                 self.assert_centered(preview)
                 self.assert_keyboard_scroll(items)
-                replace = preview.get_by_role("button", name="Replace list")
+                replace = preview.get_by_role("button", name="Replace list", exact=False)
                 replace.click()
                 confirmation = p.locator("#catalogReplaceDialog")
                 expect(confirmation.get_by_role("button", name="Back")).to_be_focused()
@@ -167,12 +167,15 @@ class DropPickerTests(unittest.TestCase):
             picker = self.settings.locator(f'[data-path="finders.{owner}.whitelisted_ids"]')
             trigger = picker.get_by_role("button", name="Import from Catalog")
             data["snapshot"] = None
-            trigger.click()
-            p.locator("#catalogImportSetup").click()
+            p.evaluate("TradesExtensions.refresh()")
+            expect(trigger).to_be_hidden()
+            setup = picker.locator("[data-catalog-setup]")
+            setup.click()
             expect(p.locator("#catalogSetup")).to_be_visible()
             p.keyboard.press("Escape")
-            expect(trigger).to_be_focused()
+            expect(setup).to_be_focused()
             data["snapshot"] = {"ids":[201], "saved_at":1800000000, "revision":"b"*32}
+            p.evaluate("TradesExtensions.refresh()")
             trigger.click()
             p.locator("#catalogImportAdd").click()
             self.assertIn(201, picker.evaluate("el=>el.selectedIds()"))
@@ -314,3 +317,61 @@ class DropPickerTests(unittest.TestCase):
             button.querySelector("img").remove();
             return measure() === after;
         }"""))
+
+    def test_large_exports_both_exclusion_lists_search_page_and_confirm(self):
+        p = self.page
+        self.rows.extend({"id":i, "name":f"Sample {i}"} for i in range(1000,1500))
+        data = {"connection":"waiting","snapshot":{"ids":[101]+list(range(1000,1500))+[1001],
+            "saved_at":1800000000,"revision":"b"*32,"invalid":2}}
+        p.route("**/api/extensions/catalog", lambda r:r.fulfill(json=data))
+        p.keyboard.press("Escape")
+        self.open()
+        for name, owner in (("Upgrade","upgrade"), ("Downgrade","combo")):
+            self.settings.get_by_text(name, exact=True).click()
+            group = f'finders.{owner}.'
+            include = p.locator('[data-path="'+group+'whitelisted_ids"]')
+            excluded = p.locator('[data-path="'+group+'blacklisted_ids"]')
+            include.evaluate("el=>el.replaceIds([101])")
+            excluded.evaluate("el=>el.replaceIds([99])")
+            excluded.locator("[data-catalog-import]").click()
+            expect(p.locator("#catalogImportTitle")).to_contain_text("Excluded items")
+            expect(p.locator("#catalogImportWarnings")).to_contain_text("Only include")
+            expect(p.locator("#catalogImportItems li")).to_have_count(40)
+            p.locator("#catalogPages").select_option(index=12)
+            expect(p.locator("#catalogImportItems li")).to_have_count(21)
+            p.locator("#catalogSearch").fill("Sample 1499")
+            expect(p.locator("#catalogImportItems li")).to_have_count(1)
+            expect(p.locator("#catalogImportAdd")).to_have_text("Add all (500)")
+            p.locator("#catalogImportAdd").click()
+            self.assertEqual(excluded.evaluate("el=>el.selectedIds()"),[99]+list(range(1000,1500)))
+            excluded.locator("[data-catalog-import]").click()
+            p.locator("#catalogImportReplace").click()
+            expect(p.locator("#catalogReplaceTitle")).to_contain_text("Excluded items")
+            expect(p.locator("#catalogReplaceCounts")).to_contain_text("501 selected now, 500")
+            p.locator("#catalogImportConfirm").click()
+            self.assertEqual(excluded.evaluate("el=>el.selectedIds()"),list(range(1000,1500)))
+            self.assertEqual(include.evaluate("el=>el.selectedIds()"),[101])
+            include.locator("[data-catalog-import]").click()
+            expect(p.locator("#catalogImportWarnings")).to_contain_text("500 skipped")
+            p.keyboard.press("Escape")
+        self.assertEqual(self.posts, [])
+        self.settings.get_by_role("button",name="Save changes").click()
+        expect(p.locator("#settingsStatus")).to_have_text("Saved.")
+        for owner in ("upgrade","combo"):
+            self.assertEqual(self.posts[-1]["finders"][owner]["blacklisted_ids"],list(range(1000,1500)))
+
+    def test_catalog_setup_dismissal_is_local_to_each_finder(self):
+        p = self.page
+        data={"connection":"waiting","snapshot":None}
+        p.route("**/api/extensions/catalog",lambda r:r.fulfill(json=data))
+        p.evaluate("TradesExtensions.refresh()")
+        self.settings.get_by_text("Upgrade",exact=True).click()
+        self.settings.get_by_text("Downgrade",exact=True).click()
+        p.locator('[data-path="finders.upgrade.whitelisted_ids"] [data-dismiss-setup]').click()
+        p.evaluate("TradesExtensions.refresh()")
+        expect(p.locator("[data-catalog-setup]:visible")).to_have_count(1)
+        expect(p.locator("[data-catalog-import]:visible")).to_have_count(0)
+        data["connection"]="ready"
+        p.evaluate("TradesExtensions.refresh()")
+        expect(p.locator("[data-catalog-setup]:visible")).to_have_count(0)
+        expect(p.locator("[data-catalog-import]:visible")).to_have_count(4)

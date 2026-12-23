@@ -127,21 +127,13 @@ class CredentialSettingsTests(unittest.TestCase):
         expect(page.locator("[data-saved-credential]")).to_have_count(0)
         expect(draft).to_have_value("fixture-unsaved")
 
-    def test_sync_status_guide_focus_and_recovery_preserve_draft(self):
+    def test_sync_status_focus_and_recovery_preserve_draft(self):
         page = self.page
-        target = "https://limdex.app/docs-credential-sync#credential-sync-guide"
-        page.context.route("https://limdex.app/docs-credential-sync", lambda route: route.fulfill(body="Guide fixture"))
         draft = page.locator("#set_credentials_roblox_cloud_api_key")
         draft.fill("fixture-draft")
-        credentials_link = page.locator(".sync-actions").get_by_role("link", name="Watch guide for Credential Sync")
+        expect(page.locator(".sync-actions a")).to_have_count(0)
         action = page.locator("[data-sync-settings]")
         action.focus()
-        action.press("Tab")
-        expect(credentials_link).to_be_focused()
-        with page.expect_popup() as popup:
-            credentials_link.press("Enter")
-        popup.value.wait_for_url(target)
-        popup.value.close()
         expect(draft).to_have_value("fixture-draft")
         action.press("Enter")
         card = page.locator("#extension-credential-sync")

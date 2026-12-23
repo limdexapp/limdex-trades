@@ -129,6 +129,7 @@ class DropPickerTests(unittest.TestCase):
                 replace.click()
                 confirmation = p.locator("#catalogReplaceDialog")
                 expect(confirmation.get_by_role("button", name="Back")).to_be_focused()
+                expect(preview).to_be_hidden()
                 self.assert_centered(confirmation)
                 p.keyboard.press("Escape")
                 expect(confirmation).to_be_hidden()
@@ -157,31 +158,24 @@ class DropPickerTests(unittest.TestCase):
         region.press("PageDown")
         self.page.wait_for_function("document.activeElement.scrollTop > 0")
 
-    def test_tall_diagnostics_centers_scrolls_and_restores_focus(self):
+    def test_import_checks_for_new_exports_without_closing_the_finder(self):
         p = self.page
-        p.route("**/api/extensions/diagnostics", lambda route: route.fulfill(json={
-            "product": "Limdex Trades", "version": "0.2.4", "architecture": "x64",
-            "catalog_connection": "ready", "catalog_export": "available",
-            "catalog_error": "Synthetic long response\n" * 80,
-        }))
-        expect(self.settings.get_by_role("button", name="Extensions", exact=True)).to_have_count(0)
-        p.keyboard.press("Escape")
-        p.locator("#extensionsShortcut").click()
-        expect(self.settings).to_be_hidden()
-        trigger = p.locator("#extensionsDialog").get_by_role("button", name="Diagnostics")
-        for width, height in ((1280, 900), (375, 420)):
-            with self.subTest(viewport=(width, height)):
-                p.set_viewport_size({"width": width, "height": height})
-                trigger.click()
-                dialog = p.locator("#tradesDiagnostics")
-                details = dialog.locator("pre")
-                expect(details).to_contain_text("Synthetic long response")
-                expect(dialog.get_by_role("button", name="Close")).to_be_in_viewport()
-                self.assert_centered(dialog)
-                self.assert_keyboard_scroll(details)
-                p.keyboard.press("Escape")
-                expect(dialog).to_be_hidden()
-                expect(trigger).to_be_focused()
+        data = {"connection": "waiting", "snapshot": None}
+        p.route("**/api/extensions/catalog", lambda route: route.fulfill(json=data))
+        for name, owner in (("Upgrade", "upgrade"), ("Downgrade", "combo")):
+            self.settings.get_by_text(name, exact=True).click()
+            picker = self.settings.locator(f'[data-path="finders.{owner}.whitelisted_ids"]')
+            trigger = picker.get_by_role("button", name="Import from Catalog")
+            data["snapshot"] = None
+            trigger.click()
+            p.locator("#catalogImportSetup").click()
+            expect(p.locator("#catalogSetup")).to_be_visible()
+            p.keyboard.press("Escape")
+            expect(trigger).to_be_focused()
+            data["snapshot"] = {"ids":[201], "saved_at":1800000000, "revision":"b"*32}
+            trigger.click()
+            p.locator("#catalogImportAdd").click()
+            self.assertIn(201, picker.evaluate("el=>el.selectedIds()"))
         self.assertEqual(self.posts, [])
 
     def test_lookup_failure_retains_saved_id(self):

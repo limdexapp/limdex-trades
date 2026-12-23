@@ -779,18 +779,6 @@ def create_app(*, warm_context=False, prior_install=None):
                   and time.monotonic() - credential_sync_seen <= credential_sync_status.FRESH_SECONDS)
         return jsonify(credential_sync_status.latest(core_config.config_path(), beacon=beacon))
 
-    @app.get("/api/extensions/diagnostics")
-    def extension_diagnostics():
-        import platform
-        arch = platform.machine().lower()
-        arch = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64",
-                "aarch64": "arm64", "x86": "x86", "i386": "x86"}.get(arch, "unknown")
-        catalog = catalog_transfer.latest()
-        return jsonify({"product": "Limdex Trades", "version": VERSION, "architecture": arch,
-                        "catalog_connection": catalog["connection"],
-                        "catalog_export": "available" if catalog["snapshot"] else "none",
-                        "catalog_error": catalog["error"] or "none"}), 200, {"Cache-Control": "no-store"}
-
     def current_workspace():
         raw = workspace.read()
         if raw is None:

@@ -3332,7 +3332,7 @@ const SET_GROUPS = [
 const SET_LABELS = {
   "app.user_id":"Roblox ID",
   "credentials.roblox_cookie":"Roblox Cookie",
-  "credentials.opt_secret":"2FA Secret",
+  "credentials.opt_secret":"2FA setup key",
   "credentials.roblox_cloud_api_key":"Roblox Cloud API Key",
   "rolimons.roli_data":"Rolimons _RoliData",
   "rolimons.roli_verification":"Rolimons _RoliVerification",
@@ -3480,7 +3480,9 @@ function focusFinderList(section){
   const field = $("settingsBody").querySelector('[data-path="finders.'+owner+'.whitelisted_ids"]');
   if(!field) return;
   field.closest("details").open=true;
-  field.querySelector("button")?.focus();
+  const trigger = field.querySelector("[data-catalog-import]");
+  trigger.focus({preventScroll:true});
+  field.scrollIntoView({block:"center"});
 }
 function closeSettings(){
   reMaskSettings();
@@ -3554,7 +3556,7 @@ function editor(path, val){
         <input type="text" id="${fid}" placeholder="Search catalog" autocomplete="off" maxlength="100"
           aria-label="Search catalog for ${label}" aria-controls="${fid}_results">
         ${path.endsWith(".whitelisted_ids") && path.startsWith("finders.") ?
-          '<div class="finder-catalog-actions"><button type="button" class="btn btn-ghost" data-catalog-import>Set up Catalog</button><small data-catalog-tip hidden>Import a shortlist.</small><button type="button" class="desktop-close" aria-label="Dismiss Catalog tip" data-catalog-dismiss hidden></button></div>' : ""}
+          '<button type="button" class="btn btn-primary catalog-import" data-catalog-import aria-label="Import from Catalog" aria-haspopup="dialog" aria-controls="catalogImportDialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Import</button>'  : ""}
         <div class="drop-matches" role="group" aria-label="Search results" id="${fid}_results" hidden></div>
         <div class="drop-selected" aria-label="Selected items" role="group" aria-live="polite"></div>
       </div></div>`;
@@ -3567,16 +3569,19 @@ function editor(path, val){
   const secret = /cookie|secret|key|token|verification|webhook|roli_data/i.test(path);
   const type = secret ? "password" : "text";
   const authenticatorHelp = path === "credentials.opt_secret" ?
-    '<div class="set-full-help"><small>Enter the setup key. Six-digit codes expire.</small><a rel="noopener" target="_blank" href="https://limdex.app/docs-trade-bot#roblox-verification">Watch 2FA guide</a></div>' : "";
-  const clear = secret ? `<button type="button" class="btn btn-ghost" aria-pressed="false" aria-label="Clear saved ${label}" onclick="markSecretClear('${fid}',this)">Clear</button>` : "";
+    '<a class="guide-icon" href="https://limdex.app/docs-trade-bot#roblox-verification" target="_blank" rel="noopener" aria-label="Watch 2FA guide" title="Watch 2FA guide" onclick="reMaskSettings()"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/></svg></a>'  : "";
+  const fieldLabel = `<label for="${fid}">${label}</label>`;
+  const labelArea = authenticatorHelp ? `<div class="setting-label">${fieldLabel}${authenticatorHelp}</div>` : fieldLabel;
+  const clear = secret ? `<button type="button" class="btn btn-ghost clear-secret" title="Clear saved ${label}" aria-pressed="false" aria-label="Clear saved ${label}" onclick="markSecretClear('${fid}',this)">Clear</button>` : "";
   const reveal = secret ? `<button type="button" class="btn btn-ghost secret-eye" aria-label="Show ${label}" aria-controls="${fid}" aria-pressed="false" onclick="toggleSettingsSecret('${fid}',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>` : "";
   const value = secret ? (val ? SETTINGS_SECRET_MASK : "") : String(val ?? "");
-  return `<div class="setrow"><label for="${fid}">${label}</label><div class="row" style="margin:0;flex:1"><input type="${type}" id="${fid}"${secret?' data-credential autocomplete="off" spellcheck="false"':""} data-path="${dp}" data-kind="scalar" data-wasnum="${!secret && typeof val==="number"?1:0}" data-wasnull="${!secret && val===null?1:0}" value="${esc(value)}">${reveal}${clear}</div>${authenticatorHelp}</div>`;
+  return `<div class="setrow">${labelArea}<div class="row" style="margin:0;flex:1"><input type="${type}" id="${fid}"${secret?' data-credential autocomplete="off" spellcheck="false"':""} data-path="${dp}" data-kind="scalar" data-wasnum="${!secret && typeof val==="number"?1:0}" data-wasnull="${!secret && val===null?1:0}" value="${esc(value)}">${reveal}${clear}</div></div>`;
 }
 function markSecretClear(id,button){
   const field=$(id), clear=button.getAttribute("aria-pressed")!=="true";
   button.setAttribute("aria-pressed",String(clear));
   button.textContent=clear?"Undo clear":"Clear";
+  button.title=clear?"Undo clear":button.getAttribute("aria-label");
   field.dataset.clear=clear?"1":"0";
   field.disabled=clear;
   const eye = field.parentElement.querySelector(".secret-eye");

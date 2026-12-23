@@ -62,6 +62,30 @@ class StartupUITests(unittest.TestCase):
     def tearDown(self):
         self.page.close();self.assertEqual(self.errors,[])
 
+    def test_extensions_without_settings_and_notes_reopen(self):
+        self.saved = None
+        self.open()
+        p = self.page
+        p.set_viewport_size({"width": 390, "height": 560})
+        menu = p.locator("#appMenu summary")
+        menu.click()
+        p.locator("#appMenu").get_by_text("Extensions", exact=True).click()
+        expect_dialog = p.locator("#extensionsDialog")
+        expect_dialog.wait_for()
+        self.assertFalse(p.locator("#settingsOverlay").is_visible())
+        self.assertEqual(p.locator("#settingsBody > *").count(), 0)
+        self.assertTrue(expect_dialog.evaluate("el=>el.scrollWidth<=el.clientWidth"))
+        p.keyboard.press("Escape")
+        self.assertTrue(menu.evaluate("el=>el===document.activeElement"))
+        p.set_viewport_size({"width": 1280, "height": 800})
+        p.get_by_role("button", name="Settings", exact=True).click()
+        p.locator("[data-open-release]").click()
+        p.locator('[data-notes-settings="extensions-catalog"]').click()
+        p.locator("#catalogSetup").wait_for()
+        p.keyboard.press("Escape")
+        self.assertTrue(p.locator("[data-open-release]").evaluate("el=>el===document.activeElement"))
+        self.assertTrue(p.locator("#settingsOverlay").is_visible())
+
     def test_restore_inputs_recipes_sources_and_id_counter_without_starting(self):
         self.open();dialog=self.page.get_by_role('dialog',name='Restore workspace?')
         self.assertTrue(dialog.is_visible())

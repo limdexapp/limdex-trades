@@ -149,7 +149,7 @@ class CredentialSettingsTests(unittest.TestCase):
 
         action.press("Enter")
         card = page.locator("#extension-credential-sync")
-        expect(card).to_be_focused()
+        expect(card.locator(".extension-toggle")).to_be_focused()
         expect(card.get_by_role("status")).to_contain_text("Waiting for Chrome")
         expect(card.locator("[data-sync-latest]")).to_be_hidden()
         guide = card.get_by_role("link", name="Watch guide for Credential Sync")
@@ -162,7 +162,7 @@ class CredentialSettingsTests(unittest.TestCase):
         self.sync_state = {"connection": "detected", "last_success": {"roblox": 1797902400}}
         check.click()
         expect(card.get_by_role("status")).to_contain_text("Detected")
-        expect(card.locator("[data-sync-latest]")).to_contain_text("Last successful sync · Roblox")
+        expect(card.locator("[data-sync-latest]")).to_contain_text("Last sync · Roblox")
         expect(action).to_have_text("Set up Credential Sync")
         self.sync_state["connection"] = "ready"
         check.click()
@@ -172,7 +172,10 @@ class CredentialSettingsTests(unittest.TestCase):
         self.sync_state["connection"] = "waiting"
         check.click()
         expect(card.get_by_role("status")).to_contain_text("Waiting for Chrome")
-        expect(card.locator("[data-sync-latest]")).to_contain_text("Last successful sync · Roblox")
+        expect(card.locator("[data-sync-latest]")).to_contain_text("Last sync · Roblox")
+        page.keyboard.press("Escape")
+        expect(action).to_be_focused()
+        expect(draft).to_have_value("fixture-draft")
         expect(page.locator("[data-sync-tip]")).to_be_hidden()
         self.assertEqual(self.saved_patches, [])
 

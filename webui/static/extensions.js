@@ -3,7 +3,6 @@
   "use strict";
   const get = id => document.getElementById(id);
   const importDialog = get("catalogImportDialog");
-  const confirmDialog = get("catalogReplaceDialog");
   const notes = get("releaseNotes");
   const extensions = get("extensionsDialog");
   let settings;
@@ -20,7 +19,6 @@
     return response.json();
   }
 
-  const formatTime = stamp => new Date(stamp * 1000).toLocaleString();
   const pathFor = picker => picker.dataset.path;
   function drawFinderActions() {
     if (!settings) return;
@@ -30,7 +28,7 @@
       const setup = picker.querySelector(".setup-actions");
       button.hidden = !available;
       if (!setup) continue;
-      const key = pathFor(picker).split(".")[1] + "-catalog";
+      const key = pathFor(picker) + "-catalog";
       const close = setup.querySelector("[data-dismiss-setup]");
       setup.hidden = available || SetupPrompt.dismissed(key);
       close.onclick = () => {
@@ -41,29 +39,17 @@
     }
   }
 
-  function showStatus(kind, state, message, help) {
+  function showStatus(kind, state, message) {
     const label = extensions.querySelector("[data-" + kind + "-connection]");
     const text = message || {ready:"Ready", detected:"Detected", waiting:"Waiting for Chrome"}[state] || "Check unavailable";
     if(label.textContent !== text) label.textContent = text;
     label.classList.toggle("connected", !message && (state === "ready" || state === "detected"));
-    const hint = message ? "" : help[state];
-    extensions.querySelector("[data-" + kind + "-help]").textContent =
-      text === "Check unavailable" ? "Try Check connection again." : hint || "";
   }
 
   function displayConnection(message) {
     if (!message || !status) drawFinderActions();
-    const latest = extensions.querySelector("[data-catalog-latest]");
-    showStatus("catalog", status?.connection, message, {
-      ready: "Import items into Upgrade or Downgrade.",
-      detected: "Reconnect in Catalog settings.",
-      waiting: "Open Catalog in Chrome and check the connection."
-    });
-    const timestamp = status?.snapshot?.saved_at;
-    latest.hidden = !timestamp && !status?.error;
-    latest.textContent = (status?.error ? "The last export attempt failed. " : "") +
-      (timestamp ? "Last export " + formatTime(timestamp) + "." : "No successful export yet.");
-    extensions.querySelector("[data-catalog-download]").textContent = status?.connection === "ready" || timestamp
+    showStatus("catalog", status?.connection, message);
+    extensions.querySelector("[data-catalog-download]").textContent = status?.connection === "ready" || status?.snapshot?.ids?.length
       ? "Check for updates" : "Get extension";
 
   }
@@ -76,9 +62,9 @@
       if (token === refreshToken) {
         status = next;
         displayConnection();
-        CatalogReview.observe(next.snapshot?.revision);
+        CatalogReview.observe(next.error ? null : next.snapshot?.revision);
       }
-      return next;
+      return token === refreshToken ? next : undefined;
     } catch {
       if (token === refreshToken) displayConnection("Check unavailable");
       return undefined;
@@ -91,17 +77,8 @@
     const group = settings?.querySelector(".sync-actions");
     if (group && (!message || !syncStatus?.connection)) SetupPrompt.update(group, "trades-sync", ready,
       "Set up Credential Sync", "Manage sync", group.closest("details").querySelector("summary"));
-    showStatus("sync", syncStatus?.connection, message, {
-      ready: "Manage sync in Chrome.",
-      detected: "Repair the installation and confirm the Trades folder.",
-      waiting: "Open Chrome with Credential Sync enabled."
-    });
-    const latest = card.querySelector("[data-sync-latest]");
-    const times = Object.entries(syncStatus?.last_success ?? {}).map(([provider, time]) =>
-      (provider === "roblox" ? "Roblox" : "Rolimons") + " " + formatTime(time));
-    latest.hidden = !times.length;
-    latest.textContent = times.length ? "Last sync · " + times.join(" · ") : "";
-    card.querySelector("[data-sync-download]").textContent = ready || syncStatus?.connection === "detected" || times.length
+    showStatus("sync", syncStatus?.connection, message);
+    card.querySelector("[data-sync-download]").textContent = ready || syncStatus?.connection === "detected"
       ? "Check for updates" : "Get extension";
 
   }
@@ -209,7 +186,6 @@
     ++syncRefreshToken;
     clearInterval(syncTimer);
     clearInterval(catalogTimer);
-    if (confirmDialog.open) confirmDialog.close();
     if (importDialog.open) importDialog.close();
     if (notes.closest("#settingsOverlay")) {
       notes.hidden = true;

@@ -73,7 +73,16 @@
 }
 
 
-.setup-actions { display:inline-flex; gap:5px; align-items:center; flex-wrap:wrap }
+.setup-actions { display:inline-flex; gap:5px; align-items:center; flex-wrap:wrap; position:relative }
+.setup-actions:has(> [data-dismiss-setup]:not([hidden])) { padding-right:9px }
+.setup-actions > [data-dismiss-setup] {
+  position:absolute; top:-8px; right:0; width:22px; height:22px; z-index:1;
+  border:1px solid var(--border); border-radius:50%; background:var(--card);
+  color:var(--text); box-shadow:0 1px 3px #0003;
+}
+.setup-actions > [data-dismiss-setup]::before { width:9px; height:9px }
+.setup-actions > [data-dismiss-setup]:hover { background:var(--panel); border-color:var(--muted) }
+.setup-actions > [data-dismiss-setup]::after { content:""; position:absolute; inset:-1px; border-radius:50% }
 .setup-actions[hidden], .setup-actions [hidden], .catalog-review [hidden], .catalog-import[hidden] { display:none!important }
 .setup-actions .btn-ghost { background:var(--panel); color:var(--text); border:1px solid var(--border) }
 .setup-actions .btn, .catalog-import { display:inline-flex; gap:6px; align-items:center; justify-content:center }

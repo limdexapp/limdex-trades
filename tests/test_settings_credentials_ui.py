@@ -159,11 +159,11 @@ class CredentialSettingsTests(unittest.TestCase):
         check.click()
         expect(card.get_by_role("status")).to_contain_text("Detected")
         expect(card.locator("[data-sync-latest]")).to_contain_text("Last sync · Roblox")
-        expect(action).to_have_text("Credential Sync")
+        expect(action).to_have_text("Set up Credential Sync")
         self.sync_state["connection"] = "ready"
         check.click()
         expect(card.get_by_role("status")).to_contain_text("Ready")
-        expect(action).to_have_text("Credential Sync")
+        expect(action).to_have_text("Manage sync")
         expect(draft).to_have_value("fixture-draft")
         self.sync_state["connection"] = "waiting"
         check.click()
@@ -173,6 +173,19 @@ class CredentialSettingsTests(unittest.TestCase):
         expect(action).to_be_focused()
         expect(draft).to_have_value("fixture-draft")
         self.assertEqual(self.saved_patches, [])
+
+    def test_dismiss_sync_setup_keeps_connections_available(self):
+        p = self.page
+        p.get_by_label("Dismiss Credential Sync setup").click()
+        expect(p.locator(".sync-actions")).to_be_hidden()
+        p.keyboard.press("Escape")
+        self.open_credentials()
+        expect(p.locator(".sync-actions")).to_be_hidden()
+        self.sync_state = {"connection":"ready","last_success":{}}
+        p.evaluate("TradesExtensions.reveal('extensions-credential-sync')")
+        expect(p.locator("[data-sync-settings]")).to_have_text("Manage sync")
+        p.keyboard.press("Escape")
+        expect(p.locator("[data-sync-settings]")).to_be_visible()
 
     def test_cancel_clear_and_close_keep_the_saved_placeholder_and_draft_masked(self):
         page = self.page

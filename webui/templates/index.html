@@ -3481,7 +3481,8 @@ function focusFinderList(section){
   if(!field) return;
   field.closest("details").open=true;
   const trigger = field.querySelector("[data-catalog-import]");
-  trigger.focus({preventScroll:true});
+  const setup = field.querySelector(".setup-actions:not([hidden]) button");
+  (trigger.hidden ? setup || field.querySelector("input") : trigger).focus({preventScroll:true});
   field.scrollIntoView({block:"center"});
 }
 function closeSettings(){
@@ -3555,8 +3556,9 @@ function editor(path, val){
       <div class="drop-picker" data-path="${dp}" data-kind="items">
         <input type="text" id="${fid}" placeholder="Search catalog" autocomplete="off" maxlength="100"
           aria-label="Search catalog for ${label}" aria-controls="${fid}_results">
-        ${path.endsWith(".whitelisted_ids") && path.startsWith("finders.") ?
-          '<button type="button" class="btn btn-primary catalog-import" data-catalog-import aria-label="Import from Catalog" aria-haspopup="dialog" aria-controls="catalogImportDialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Import</button>'  : ""}
+        ${path.startsWith("finders.") ?
+          '<button type="button" class="btn btn-primary catalog-import" data-catalog-import hidden aria-label="Import from Catalog" aria-haspopup="dialog" aria-controls="catalogImportDialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Import</button>'  : ""}
+        ${path.endsWith(".whitelisted_ids") ? '<div class="setup-actions" hidden><button type="button" class="btn btn-primary" data-catalog-setup aria-haspopup="dialog" aria-controls="extensionsDialog">Set up Catalog</button><button type="button" class="desktop-close" data-dismiss-setup aria-label="Dismiss Catalog setup"></button></div>' : ""}
         <div class="drop-matches" role="group" aria-label="Search results" id="${fid}_results" hidden></div>
         <div class="drop-selected" aria-label="Selected items" role="group" aria-live="polite"></div>
       </div></div>`;
@@ -3807,6 +3809,8 @@ new ResizeObserver(()=>fitItemNames()).observe(document.documentElement);
 <script src="{{ url_for('static', filename='preparation-ui.js') }}"></script>
 <script src="{{ url_for('static', filename='progress-cells.js') }}"></script>
 <script src="{{ url_for('static', filename='match-cards.js') }}"></script>
+{% include "catalog-review.html" %}
+<script src="/static/catalog-review.js"></script>
 <script src="{{ url_for('static', filename='extensions.js') }}"></script>
 <script src="{{ url_for('static', filename='startup.js') }}"></script>
 </body>

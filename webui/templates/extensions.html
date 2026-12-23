@@ -38,9 +38,10 @@
 </dialog>
 
 <template id="credentialSyncActions">
-  <div class="sync-actions">
-    <button class="quiet-action" type="button" aria-haspopup="dialog" aria-controls="extensionsDialog" data-sync-settings><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5m-5 4a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/></svg>Credential Sync</button>
+  <div class="sync-actions setup-actions" hidden>
+    <button class="btn btn-primary" type="button" aria-haspopup="dialog" aria-controls="extensionsDialog" data-sync-settings>Set up Credential Sync</button>
     <a class="guide-icon" href="https://limdex.app/docs-credential-sync#credential-sync-guide" aria-label="Watch guide for Credential Sync" title="Watch guide for Credential Sync" target="_blank" rel="noopener noreferrer" onclick="reMaskSettings()"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/></svg></a>
+        <button class="desktop-close" type="button" data-dismiss-setup aria-label="Dismiss Credential Sync setup"></button>
   </div>
 </template>
 
@@ -55,26 +56,3 @@
     <li><a href="https://limdex.app/docs-trade-bot#roblox-verification" target="_blank" rel="noopener">Find your Roblox verification code</a></li>
   </ul>
 </aside>
-
-<dialog id="catalogImportDialog" class="trade-extension-dialog" aria-labelledby="catalogImportTitle">
-  <h3 id="catalogImportTitle" tabindex="-1"></h3>
-  <p id="catalogImportStatus" role="status"></p>
-  <p id="catalogImportNew" role="status" hidden>New export available. Reopen to review it.</p>
-  <p id="catalogImportWarnings" hidden></p>
-  <ul id="catalogImportItems" aria-label="Catalog export items" class="catalog-preview-items" tabindex="0"></ul>
-  <div class="extension-actions">
-    <button type="button" class="btn btn-primary" id="catalogImportAdd">Add to existing</button>
-    <button type="button" class="btn btn-ghost" id="catalogImportReplace">Replace list</button>
-    <button type="button" class="btn btn-ghost" id="catalogImportSetup" hidden>Set up Catalog</button>
-    <button type="button" class="btn btn-ghost" data-close-import>Cancel</button>
-  </div>
-</dialog>
-
-<dialog id="catalogReplaceDialog" class="trade-extension-dialog" aria-labelledby="catalogReplaceTitle">
-  <h3 id="catalogReplaceTitle" tabindex="-1">Replace the Only include list?</h3>
-  <p id="catalogReplaceCounts"></p>
-  <div class="extension-actions">
-    <button type="button" class="btn btn-ghost" data-close-replace autofocus>Back</button>
-    <button type="button" class="btn btn-primary" id="catalogImportConfirm">Confirm replacement</button>
-  </div>
-</dialog>

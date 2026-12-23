@@ -35,15 +35,12 @@
       </div>
     </div>
   </article>
-  <button class="extension-footer check-link" type="button" data-extension-diagnostics>Diagnostics</button>
 </dialog>
 
 <template id="credentialSyncActions">
-  <div class="extension-actions sync-actions">
-    <button type="button" class="btn btn-ghost" data-sync-settings>Set up Credential Sync</button>
-    <a href="https://limdex.app/docs-credential-sync#credential-sync-guide" target="_blank" rel="noopener noreferrer" aria-label="Watch guide for Credential Sync">Watch guide</a>
-    <small data-sync-tip hidden>Use your Chrome sign-ins.</small>
-    <button type="button" class="desktop-close" data-sync-dismiss aria-label="Dismiss Credential Sync tip" hidden></button>
+  <div class="sync-actions">
+    <button class="quiet-action" type="button" aria-haspopup="dialog" aria-controls="extensionsDialog" data-sync-settings><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5m-5 4a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/></svg>Credential Sync</button>
+    <a class="guide-icon" href="https://limdex.app/docs-credential-sync#credential-sync-guide" aria-label="Watch guide for Credential Sync" title="Watch guide for Credential Sync" target="_blank" rel="noopener noreferrer" onclick="reMaskSettings()"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/></svg></a>
   </div>
 </template>
 
@@ -68,7 +65,7 @@
   <div class="extension-actions">
     <button type="button" class="btn btn-primary" id="catalogImportAdd">Add to existing</button>
     <button type="button" class="btn btn-ghost" id="catalogImportReplace">Replace list</button>
-    <a href="https://limdex.app/docs-catalog#catalog-import" target="_blank" rel="noopener">Watch guide</a>
+    <button type="button" class="btn btn-ghost" id="catalogImportSetup" hidden>Set up Catalog</button>
     <button type="button" class="btn btn-ghost" data-close-import>Cancel</button>
   </div>
 </dialog>
@@ -79,15 +76,5 @@
   <div class="extension-actions">
     <button type="button" class="btn btn-ghost" data-close-replace autofocus>Back</button>
     <button type="button" class="btn btn-primary" id="catalogImportConfirm">Confirm replacement</button>
-  </div>
-</dialog>
-
-<dialog id="tradesDiagnostics" class="trade-extension-dialog" aria-labelledby="tradesDiagnosticsTitle">
-  <h3 id="tradesDiagnosticsTitle">Diagnostics preview</h3>
-  <pre id="tradesDiagnosticsText" tabindex="0"></pre>
-  <p id="tradesDiagnosticsStatus" role="status"></p>
-  <div class="extension-actions">
-    <button type="button" class="btn btn-primary" data-confirm-diagnostics>Copy to clipboard</button>
-    <button type="button" class="btn btn-ghost" data-close-diagnostics>Close</button>
   </div>
 </dialog>

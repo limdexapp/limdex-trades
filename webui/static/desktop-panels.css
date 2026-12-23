@@ -63,7 +63,6 @@
 #extensionsDialog .check-link { border:0; padding:0; background:none; cursor:pointer }
 #extensionsDialog :is(a,.check-link):hover { text-decoration:underline; text-underline-offset:3px }
 #extensionsDialog .extension-row.is-highlighted { border-color:var(--accent) }
-#extensionsDialog .extension-footer { margin:14px 0 0; color:var(--muted) }
 #extensionsDialog :focus-visible, .release-notes :focus-visible { outline:2px solid var(--accent); outline-offset:2px }
 #extensionsDialog h2:focus, .release-notes h2:focus { outline:none }
 @media(max-width:460px) {
@@ -72,3 +71,15 @@
   .extension-status { grid-column:1 }
   .extension-toggle::after { grid-column:2; grid-row:1/3 }
 }
+
+.sync-actions { display:flex; justify-content:flex-end; align-items:center; gap:4px; margin-top:10px; border-top:1px solid var(--border); padding-top:8px }
+.quiet-action,.guide-icon {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:30px;
+  padding:4px 8px; border:0; border-radius:6px; color:var(--muted); background:transparent;
+  font:500 13px/1.4 var(--sans); text-decoration:none; cursor:pointer; box-sizing:border-box;
+}
+.guide-icon { width:30px; padding:0 }
+.quiet-action:is(:hover,:focus-visible),.guide-icon:is(:hover,:focus-visible) { color:var(--accent); background:var(--panel) }
+.catalog-import { display:inline-flex; gap:7px; align-items:center; justify-content:center }
+:is(.quiet-action,.guide-icon,.catalog-import):focus-visible { outline:2px solid var(--accent); outline-offset:2px; box-shadow:none }
+#settingsOverlay [data-catalog-import]:focus-visible { outline-offset:0; border-color:transparent; box-shadow:none }

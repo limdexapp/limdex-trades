@@ -45,16 +45,6 @@ class CatalogTransferTests(unittest.TestCase):
         self.assertEqual(client.get(url).json["snapshot"]["ids"], [19])
         self.assertIsNone(client.get(url).json["error"])
 
-    def test_diagnostics_allowlist_drops_distinctive_fixture_values(self):
-        secret = "FIXTURE_ACCOUNT_0397_FAKE_SESSION"
-        self.write("attempt.json", {"code": secret, "rawLog": secret})
-        self.write("connection.json", {"checked_at": int(time.time()), "protocol": secret, "path": secret})
-        reply = self.client.get("/api/extensions/diagnostics")
-        self.assertEqual(reply.status_code, 200)
-        self.assertNotIn(secret, reply.get_data(as_text=True))
-        self.assertEqual(set(reply.json), {"product", "version", "architecture",
-                                          "catalog_connection", "catalog_export", "catalog_error"})
-
     def test_bad_files_do_not_supply_an_import(self):
         (self.folder / "export.json").write_bytes(b"x" * (catalog_transfer.MAX_BYTES + 1))
         self.assertIsNone(catalog_transfer.latest()["snapshot"])

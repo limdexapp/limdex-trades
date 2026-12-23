@@ -143,10 +143,6 @@ class CredentialSettingsTests(unittest.TestCase):
         popup.value.wait_for_url(target)
         popup.value.close()
         expect(draft).to_have_value("fixture-draft")
-        page.locator("[data-sync-dismiss]").click()
-        expect(action).to_be_focused()
-        expect(page.locator("[data-sync-tip]")).to_be_hidden()
-
         action.press("Enter")
         card = page.locator("#extension-credential-sync")
         expect(card.locator(".extension-toggle")).to_be_focused()
@@ -163,11 +159,11 @@ class CredentialSettingsTests(unittest.TestCase):
         check.click()
         expect(card.get_by_role("status")).to_contain_text("Detected")
         expect(card.locator("[data-sync-latest]")).to_contain_text("Last sync · Roblox")
-        expect(action).to_have_text("Set up Credential Sync")
+        expect(action).to_have_text("Credential Sync")
         self.sync_state["connection"] = "ready"
         check.click()
         expect(card.get_by_role("status")).to_contain_text("Ready")
-        expect(action).to_have_text("Manage sync")
+        expect(action).to_have_text("Credential Sync")
         expect(draft).to_have_value("fixture-draft")
         self.sync_state["connection"] = "waiting"
         check.click()
@@ -176,7 +172,6 @@ class CredentialSettingsTests(unittest.TestCase):
         page.keyboard.press("Escape")
         expect(action).to_be_focused()
         expect(draft).to_have_value("fixture-draft")
-        expect(page.locator("[data-sync-tip]")).to_be_hidden()
         self.assertEqual(self.saved_patches, [])
 
     def test_cancel_clear_and_close_keep_the_saved_placeholder_and_draft_masked(self):

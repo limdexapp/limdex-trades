@@ -4,7 +4,6 @@
   const get = id => document.getElementById(id);
   const importDialog = get("catalogImportDialog");
   const confirmDialog = get("catalogReplaceDialog");
-  const diagnostics = get("tradesDiagnostics");
   const notes = get("releaseNotes");
   const extensions = get("extensionsDialog");
   let settings;
@@ -15,7 +14,6 @@
   let syncStatus;
   let syncTimer;
   let syncRefreshToken = 0;
-  const syncTipPreference = "limdex.credential-sync.tip";
 
   async function request(path, options) {
     const response = await fetch(path, options);
@@ -23,18 +21,8 @@
     return response.json();
   }
 
-  function preference(key, value) {
-    try {
-      if (value !== undefined) localStorage.setItem(key, value);
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  }
-
   const formatTime = stamp => new Date(stamp * 1000).toLocaleString();
   const pathFor = picker => picker.dataset.path;
-  const tipKey = picker => "limdex.catalog.tip." + pathFor(picker);
   const conflictsFor = picker => {
     const path = pathFor(picker).replace("whitelisted_ids", "blacklisted_ids");
     const excluded = settings.querySelector('[data-path="' + path + '"]');
@@ -65,16 +53,6 @@
     extensions.querySelector("[data-catalog-download]").textContent = status?.connection === "ready" || timestamp
       ? "Check for updates" : "Get extension";
 
-    if (!settings) return;
-    for (const button of settings.querySelectorAll("[data-catalog-import]")) {
-      const picker = button.closest(".drop-picker");
-      const available = !!status?.snapshot?.ids.length || status?.connection === "ready";
-      const showTip = !available && preference(tipKey(picker)) !== "dismissed";
-      button.textContent = available ? "Import from Catalog" : "Set up Catalog";
-      button.toggleAttribute("data-first-use", showTip);
-      picker.querySelector("[data-catalog-tip]").hidden = !showTip;
-      picker.querySelector("[data-catalog-dismiss]").hidden = !showTip;
-    }
   }
 
   async function refresh(interactive = false) {
@@ -113,15 +91,6 @@
     card.querySelector("[data-sync-download]").textContent = ready || syncStatus?.connection === "detected" || times.length
       ? "Check for updates" : "Get extension";
 
-    if (!settings) return;
-    const actions = settings.querySelector(".sync-actions");
-    const button = actions.querySelector("[data-sync-settings]");
-    if ((ready || times.length) && !preference(syncTipPreference)) preference(syncTipPreference, "configured");
-    const showTip = !ready && !times.length && !preference(syncTipPreference);
-    button.textContent = ready ? "Manage sync" : "Set up Credential Sync";
-    button.toggleAttribute("data-first-use", showTip);
-    actions.querySelector("[data-sync-tip]").hidden = !showTip;
-    actions.querySelector("[data-sync-dismiss]").hidden = !showTip;
   }
 
   async function refreshCredentialSync(interactive = false) {
@@ -180,7 +149,6 @@
   });
   extensions.querySelector("[data-check-sync]").onclick = () => refreshCredentialSync(true);
   extensions.querySelector("[data-check-catalog]").onclick = () => refresh(true);
-  extensions.querySelector("[data-extension-diagnostics]").onclick = showDiagnostics;
 
   function drawItems(preview) {
     const target = get("catalogImportItems");
@@ -237,15 +205,17 @@
     get("catalogImportTitle").textContent = "Import from Catalog · " + title;
     get("catalogImportStatus").textContent = "Checking for an export…";
     get("catalogImportNew").hidden = true;
+    get("catalogImportSetup").hidden = true;
     drawItems(preview);
     importDialog.showModal();
     get("catalogImportTitle").focus();
     const next = await refresh();
     if (openPreview !== preview) return;
     preview.snapshot = next?.snapshot;
+    get("catalogImportSetup").hidden = !!preview.snapshot?.ids.length;
     get("catalogImportNew").hidden = true;
     get("catalogImportStatus").textContent = !next ? "Could not check the export. Close this preview and try again." :
-      !preview.snapshot ? "No export yet. Open Catalog and choose Export to Limdex." :
+      !preview.snapshot?.ids.length ? "No export yet. Choose Export to Limdex in Catalog." :
       preview.snapshot.ids.length + (preview.snapshot.ids.length === 1 ? " item" : " items") +
         " · " + formatTime(preview.snapshot.saved_at) +
         (next.error ? ". The last export attempt failed. This is the last successful export." : ".");
@@ -266,32 +236,18 @@
     if (confirmDialog.open) confirmDialog.close();
     importDialog.close();
     picker.replaceIds(ids);
-    get("settingsStatus").textContent = "Review the list, then choose Save changes.";
+    get("settingsStatus").textContent = "Unsaved changes";
   }
 
   function mount(body) {
     settings = body;
     const credentials = body.querySelector('[data-path="credentials.roblox_cookie"]').closest("details");
-    credentials.querySelector("summary").after(get("credentialSyncActions").content.cloneNode(true));
+    credentials.classList.add("credential-group");
+    credentials.append(get("credentialSyncActions").content.cloneNode(true));
     const syncButton = credentials.querySelector("[data-sync-settings]");
     syncButton.onclick = () => reveal("extensions-credential-sync");
-    credentials.querySelector("[data-sync-dismiss]").onclick = () => {
-      preference(syncTipPreference, "dismissed");
-      displayCredentialSync();
-      syncButton.focus();
-    };
-
     for (const button of body.querySelectorAll("[data-catalog-import]")) {
-      const picker = button.closest(".drop-picker");
-      button.onclick = () => {
-        if (status?.snapshot?.ids.length || status?.connection === "ready") begin(picker);
-        else reveal("extensions-catalog");
-      };
-      picker.querySelector("[data-catalog-dismiss]").onclick = () => {
-        preference(tipKey(picker), "dismissed");
-        displayConnection();
-        button.focus();
-      };
+      button.onclick = () => begin(button.closest(".drop-picker"));
     }
     displayConnection();
     void refresh();
@@ -301,7 +257,6 @@
     ++refreshToken;
     ++syncRefreshToken;
     clearInterval(syncTimer);
-    if (diagnostics.open) diagnostics.close();
     if (confirmDialog.open) confirmDialog.close();
     if (importDialog.open) importDialog.close();
     if (notes.closest("#settingsOverlay")) {
@@ -324,44 +279,14 @@
     const picker = openPreview.picker;
     const excluded = conflictsFor(picker);
     const count = openPreview.snapshot.ids.filter(id => !excluded.has(id)).length;
-    get("catalogReplaceCounts").textContent = picker.selectedIds().length + " currently selected. " +
-      count + " after replacement. Choose Save changes in Settings to apply.";
+    get("catalogReplaceCounts").textContent = picker.selectedIds().length + " selected now, " + count + " after replacement.";
     confirmDialog.showModal();
   };
   get("catalogImportConfirm").onclick = () => apply(true);
 
-  const diagnosticsText = get("tradesDiagnosticsText");
-  const diagnosticsStatus = get("tradesDiagnosticsStatus");
-  const copy = diagnostics.querySelector("[data-confirm-diagnostics]");
-  async function showDiagnostics() {
-    diagnosticsText.textContent = "";
-    diagnosticsStatus.textContent = "Preparing preview…";
-    copy.disabled = true;
-    diagnostics.showModal();
-    try {
-      const data = await request("/api/extensions/diagnostics");
-      if (!diagnostics.open) return;
-      diagnosticsText.textContent = [
-        data.product + " " + data.version,
-        "OS architecture: " + data.architecture,
-        "Catalog connection: " + data.catalog_connection,
-        "Catalog export: " + data.catalog_export,
-        "Catalog error: " + data.catalog_error
-      ].join("\n");
-      diagnosticsStatus.textContent = "";
-      copy.disabled = false;
-    } catch {
-      diagnosticsStatus.textContent = "Could not prepare diagnostics. Close this preview and try again.";
-    }
-  }
-  diagnostics.querySelector("[data-close-diagnostics]").onclick = () => diagnostics.close();
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(diagnosticsText.textContent);
-      diagnosticsStatus.textContent = "Copied.";
-    } catch {
-      diagnosticsStatus.textContent = "Could not copy. Select the preview text to copy it manually.";
-    }
+  get("catalogImportSetup").onclick = () => {
+    importDialog.close();
+    reveal("extensions-catalog");
   };
 
   function showNotes() {

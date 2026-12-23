@@ -1,61 +1,68 @@
-<template id="extensionsTemplate">
-  <details class="extension-section">
-    <summary>Extensions</summary>
-    <div class="extension-cards">
-      <article id="extension-catalog" tabindex="-1">
-        <h4>Catalog</h4>
-        <p>Bring Catalog results into an Upgrade or Downgrade list.</p>
-        <p data-catalog-connection role="status">Checking connection&hellip;</p>
-        <p data-catalog-latest hidden></p>
-        <div class="extension-actions">
-          <a data-catalog-download href="https://limdex.app/extensions#catalog" target="_blank" rel="noopener">Get extension</a>
-          <a href="https://limdex.app/docs-catalog#catalog-repair" target="_blank" rel="noopener">Repair installation</a>
-          <a href="https://limdex.app/docs-catalog#catalog-import" target="_blank" rel="noopener">Watch guide</a>
-          <button class="btn btn-ghost" data-check-catalog type="button">Check connection</button>
-          <button class="btn btn-ghost" type="button" data-extension-diagnostics>Copy diagnostics</button>
-        </div>
-      </article>
-      <article id="extension-credential-sync" tabindex="-1">
-        <h4>Credential Sync</h4>
-        <p>Use your Roblox and Rolimons sign-ins from Chrome in Trades.</p>
-        <p data-sync-connection role="status">Checking connection&hellip;</p>
-        <p data-sync-latest hidden></p>
-        <div class="extension-actions">
-          <a data-sync-download href="https://limdex.app/extensions#credential-sync" target="_blank" rel="noopener noreferrer">Get extension</a>
-          <a href="https://limdex.app/docs-credential-sync#credential-sync-guide" target="_blank" rel="noopener noreferrer" aria-label="Watch guide for Credential Sync">Watch guide</a>
-          <a href="https://limdex.app/docs-credential-sync#credential-sync-repair" target="_blank" rel="noopener noreferrer">Repair installation</a>
-          <button class="btn btn-ghost" data-check-sync type="button">Check connection</button>
-        </div>
-      </article>
+<dialog id="extensionsDialog" aria-labelledby="extensionsTitle">
+  <div class="desktop-heading">
+    <h2 id="extensionsTitle" tabindex="-1" autofocus>Extensions</h2>
+    <button type="button" class="desktop-close" aria-label="Close extensions" data-close-extensions></button>
+  </div>
+  <article class="extension-row" id="extension-catalog">
+    <button type="button" class="extension-toggle" aria-expanded="false" aria-controls="catalogSetup">
+      Catalog
+      <span class="extension-status" data-catalog-connection role="status">Checking&hellip;</span>
+    </button>
+    <div class="extension-setup" id="catalogSetup" hidden>
+      <p data-catalog-help></p>
+      <p data-catalog-latest hidden></p>
+      <div class="extension-links">
+        <a data-catalog-download href="https://limdex.app/extensions#catalog" target="_blank" rel="noopener">Get extension</a>
+        <a href="https://limdex.app/docs-catalog#catalog-import" target="_blank" rel="noopener">Watch guide</a>
+        <a href="https://limdex.app/docs-catalog#catalog-repair" target="_blank" rel="noopener">Repair installation</a>
+        <button class="check-link" data-check-catalog type="button">Check connection</button>
+      </div>
     </div>
-  </details>
-</template>
+  </article>
+  <article class="extension-row" id="extension-credential-sync">
+    <button type="button" class="extension-toggle" aria-expanded="false" aria-controls="credentialsSetup">
+      Credential Sync
+      <span class="extension-status" data-sync-connection role="status">Checking&hellip;</span>
+    </button>
+    <div class="extension-setup" id="credentialsSetup" hidden>
+      <p data-sync-help></p>
+      <p data-sync-latest hidden></p>
+      <div class="extension-links">
+        <a data-sync-download href="https://limdex.app/extensions#credential-sync" target="_blank" rel="noopener noreferrer">Get extension</a>
+        <a href="https://limdex.app/docs-credential-sync#credential-sync-guide" target="_blank" rel="noopener noreferrer" aria-label="Watch guide for Credential Sync">Watch guide</a>
+        <a href="https://limdex.app/docs-credential-sync#credential-sync-repair" target="_blank" rel="noopener noreferrer">Repair installation</a>
+        <button class="check-link" data-check-sync type="button">Check connection</button>
+      </div>
+    </div>
+  </article>
+  <button class="extension-footer check-link" type="button" data-extension-diagnostics>Diagnostics</button>
+</dialog>
 
 <template id="credentialSyncActions">
   <div class="extension-actions sync-actions">
     <button type="button" class="btn btn-ghost" data-sync-settings>Set up Credential Sync</button>
     <a href="https://limdex.app/docs-credential-sync#credential-sync-guide" target="_blank" rel="noopener noreferrer" aria-label="Watch guide for Credential Sync">Watch guide</a>
-    <button type="button" class="btn btn-ghost" data-sync-dismiss hidden>Dismiss tip</button>
-    <small data-sync-tip hidden>Bring your Roblox and Rolimons sign-ins into Trades.</small>
+    <small data-sync-tip hidden>Use your Chrome sign-ins.</small>
+    <button type="button" class="desktop-close" data-sync-dismiss aria-label="Dismiss Credential Sync tip" hidden></button>
   </div>
 </template>
 
 <aside id="releaseNotes" class="release-notes" aria-labelledby="releaseTitle" data-auto="{{ 'true' if show_release_notes else 'false' }}" hidden>
-  <div class="extension-actions">
+  <div class="desktop-heading">
     <h2 id="releaseTitle" tabindex="-1">What's New in {{ release_version }}</h2>
-    <button class="btn btn-ghost" type="button" data-dismiss-release aria-label="Dismiss What's New">Dismiss</button>
+    <button class="desktop-close" type="button" data-dismiss-release aria-label="Dismiss What's New"></button>
   </div>
   <ul>
-    <li><button class="text-button" type="button" data-notes-settings="finder-upgrade">Import Catalog results into Upgrade or Downgrade</button> and review the list before saving.</li>
-    <li><button class="text-button" type="button" data-notes-settings="extensions-catalog">Check your Catalog connection in Extensions</button>.</li>
-    <li><a href="https://limdex.app/docs-trade-bot#roblox-verification" target="_blank" rel="noopener">Find your Roblox verification code</a>.</li>
+    <li><button type="button" data-notes-settings="finder-upgrade">Import Catalog items into Upgrade</button></li>
+    <li><button type="button" data-notes-settings="extensions-catalog">Check your Catalog connection</button></li>
+    <li><a href="https://limdex.app/docs-trade-bot#roblox-verification" target="_blank" rel="noopener">Find your Roblox verification code</a></li>
   </ul>
 </aside>
 
 <dialog id="catalogImportDialog" class="trade-extension-dialog" aria-labelledby="catalogImportTitle">
   <h3 id="catalogImportTitle" tabindex="-1"></h3>
   <p id="catalogImportStatus" role="status"></p>
-  <p id="catalogImportNew" role="status" hidden>A newer export is available. Close and reopen this preview to review it.</p>
+  <p id="catalogImportNew" role="status" hidden>New export available. Reopen to review it.</p>
   <p id="catalogImportWarnings" hidden></p>
   <ul id="catalogImportItems" aria-label="Catalog export items" class="catalog-preview-items" tabindex="0"></ul>
   <div class="extension-actions">

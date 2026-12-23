@@ -688,6 +688,7 @@ tr.row-excluded td { opacity:.4; }
   <link rel="stylesheet" href="{{ url_for('static', filename='discord-notifications.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='updates.css') }}">
   <script defer src="{{ url_for('static', filename='updates.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='desktop-panels.css') }}">
 </head>
 <body>
 <div id="startupCover" role="status" aria-label="Loading"><div class="startup-mark"><img src="/static/ecosystem.svg" alt=""><span class="startup-spinner" aria-hidden="true"></span></div></div>
@@ -698,13 +699,13 @@ tr.row-excluded td { opacity:.4; }
   <div class="header-actions">
   <button class="btn btn-ghost" onclick="openSaveModal()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> Save</button>
   <button class="btn btn-ghost" onclick="openLoadModal()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> Load</button>
-  <button id="extensionsShortcut" class="btn btn-ghost" onclick="openSettings('extensions-catalog')" aria-label="Extensions"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 0 0-6z"/></svg></button>
+  <button id="extensionsShortcut" class="btn btn-ghost" onclick="TradesExtensions.reveal()" aria-haspopup="dialog" aria-controls="extensionsDialog" aria-label="Extensions"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h5V4a2.5 2.5 0 0 1 5 0v2h4v5h1.5a2.5 2.5 0 0 1 0 5H18v5h-5v-1.5a2.5 2.5 0 0 0-5 0V21H3v-5h1.5a2.5 2.5 0 0 0 0-5H3V7a1 1 0 0 1 1-1Z"/></svg></button>
   <button class="btn btn-ghost" onclick="openSettings()" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24" ><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <button class="btn btn-ghost" id="themeBtn" onclick="cycleTheme()" aria-label="Switch to light theme"><span id="themeLbl" aria-hidden="true"></span></button>
   </div>
   <template id="updateSlot"><button class="winbtn update-arrow" id="updateArrow" type="button" hidden aria-label="Update available"
           aria-haspopup="dialog" aria-controls="updateDialog">&#xE896;</button></template>
-  <details id="appMenu" class="app-menu"><summary aria-label="App menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary><div class="app-menu-content"><button type="button" onclick="openSaveModal()">Save setup</button><button type="button" onclick="openLoadModal()">Load setup</button><button type="button" onclick="openSettings()">Settings</button><button type="button" onclick="cycleTheme()">Change theme</button></div></details>
+  <details id="appMenu" class="app-menu"><summary aria-label="App menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary><div class="app-menu-content"><button type="button" onclick="openSaveModal()">Save setup</button><button type="button" onclick="openLoadModal()">Load setup</button><button type="button" onclick="document.querySelector('#appMenu summary').focus();TradesExtensions.reveal()">Extensions</button><button type="button" onclick="openSettings()">Settings</button><button type="button" onclick="cycleTheme()">Change theme</button></div></details>
   <span class="winbtns">
     <button class="winbtn" onclick="winMin()" aria-label="Minimize">&#xE921;</button>
     <button class="winbtn" id="winMaxBtn" onclick="winMax()" aria-label="Maximize">&#xE922;</button>
@@ -874,7 +875,6 @@ tr.row-excluded td { opacity:.4; }
   <div class="modal" role="dialog" aria-modal="true" aria-label="Settings">
     <div class="modal-top"><h3>Settings</h3>
       <button id="updateCheck" type="button" hidden aria-haspopup="dialog" aria-controls="updateDialog">Check for updates</button>
-      <button class="btn btn-ghost" type="button" onclick="openSettings('extensions-catalog')">Extensions</button>
       <button class="btn btn-ghost" type="button" data-open-release onclick="TradesExtensions.showNotes()">What's New</button>
     </div>
 
@@ -3401,9 +3401,9 @@ function keepSettingsDraft(){
   return settingsSaving || (state.settingsCfg && settingsValues() !== settingsBaseline);
 }
 function openSettings(section){
+  if(section?.startsWith("extensions-")) return TradesExtensions.reveal(section);
   if($("settingsOverlay").classList.contains("open")){
-    if(section?.startsWith("extensions-")) TradesExtensions.reveal(section);
-    else if(section?.startsWith("finder-")) focusFinderList(section);
+    if(section?.startsWith("finder-")) focusFinderList(section);
     return;
   }
   if(section==="recipients"){
@@ -3471,8 +3471,7 @@ function showSettings(section){
     metrics.closest("details").open = true;
     metrics.querySelector('[data-kind="recipient-limit"]').focus();
     metrics.scrollIntoView({block:"nearest"});
-  }else if(section?.startsWith("extensions-")) TradesExtensions.reveal(section);
-  else if(section?.startsWith("finder-")) focusFinderList(section);
+  }else if(section?.startsWith("finder-")) focusFinderList(section);
   else $("settingsOverlay").querySelector("summary,button,input")?.focus();
 }
 function focusFinderList(section){
@@ -3555,7 +3554,7 @@ function editor(path, val){
         <input type="text" id="${fid}" placeholder="Search catalog" autocomplete="off" maxlength="100"
           aria-label="Search catalog for ${label}" aria-controls="${fid}_results">
         ${path.endsWith(".whitelisted_ids") && path.startsWith("finders.") ?
-          '<div class="finder-catalog-actions"><button type="button" class="btn btn-ghost" data-catalog-import>Set up Catalog</button><button type="button" class="btn btn-ghost" data-catalog-dismiss hidden>Dismiss tip</button><small data-catalog-tip hidden>Bring a shortlist from Catalog into this list.</small></div>' : ""}
+          '<div class="finder-catalog-actions"><button type="button" class="btn btn-ghost" data-catalog-import>Set up Catalog</button><small data-catalog-tip hidden>Import a shortlist.</small><button type="button" class="desktop-close" aria-label="Dismiss Catalog tip" data-catalog-dismiss hidden></button></div>' : ""}
         <div class="drop-matches" role="group" aria-label="Search results" id="${fid}_results" hidden></div>
         <div class="drop-selected" aria-label="Selected items" role="group" aria-live="polite"></div>
       </div></div>`;
@@ -3568,7 +3567,7 @@ function editor(path, val){
   const secret = /cookie|secret|key|token|verification|webhook|roli_data/i.test(path);
   const type = secret ? "password" : "text";
   const authenticatorHelp = path === "credentials.opt_secret" ?
-    '<div class="set-full-help"><small>A six-digit code changes regularly. This field uses a reusable setup key.</small><a rel="noopener" target="_blank" href="https://limdex.app/docs-trade-bot#roblox-verification">Watch 2FA guide</a></div>' : "";
+    '<div class="set-full-help"><small>Enter the setup key. Six-digit codes expire.</small><a rel="noopener" target="_blank" href="https://limdex.app/docs-trade-bot#roblox-verification">Watch 2FA guide</a></div>' : "";
   const clear = secret ? `<button type="button" class="btn btn-ghost" aria-pressed="false" aria-label="Clear saved ${label}" onclick="markSecretClear('${fid}',this)">Clear</button>` : "";
   const reveal = secret ? `<button type="button" class="btn btn-ghost secret-eye" aria-label="Show ${label}" aria-controls="${fid}" aria-pressed="false" onclick="toggleSettingsSecret('${fid}',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>` : "";
   const value = secret ? (val ? SETTINGS_SECRET_MASK : "") : String(val ?? "");

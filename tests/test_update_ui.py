@@ -141,7 +141,7 @@ class UpdateUiTests(unittest.TestCase):
         self.page.evaluate("release.notes = 'long'.repeat(4000); dispatchEvent(new Event('focus'))")
         self.arrow.click()
         expect(self.page.locator("#updateNotes")).to_contain_text("longlong")
-        for width in (320, 390, 621, 641, 768, 960, 1081, 1440):
+        for width in (320, 390, 621, 641, 768, 881, 960, 981, 1081, 1141, 1171, 1231, 1440):
             self.page.set_viewport_size({"width": width, "height": 600})
             self.assertTrue(self.page.evaluate("""() => {
               const dialog = document.querySelector('#updateDialog');

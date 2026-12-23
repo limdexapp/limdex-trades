@@ -6,6 +6,7 @@
   const confirmDialog = get("catalogReplaceDialog");
   const diagnostics = get("tradesDiagnostics");
   const notes = get("releaseNotes");
+  const extensions = get("extensionsDialog");
   let settings;
   let status;
   let openPreview;
@@ -40,22 +41,31 @@
     return new Set(excluded?.selectedIds() ?? []);
   };
 
+  function showStatus(kind, state, message, help) {
+    const label = extensions.querySelector("[data-" + kind + "-connection]");
+    const text = message || {ready:"Ready", detected:"Detected", waiting:"Waiting for Chrome"}[state] || "Check unavailable";
+    if(label.textContent !== text) label.textContent = text;
+    label.classList.toggle("connected", !message && (state === "ready" || state === "detected"));
+    const hint = message ? "" : help[state];
+    extensions.querySelector("[data-" + kind + "-help]").textContent =
+      text === "Check unavailable" ? "Try Check connection again." : hint || "";
+  }
+
   function displayConnection(message) {
-    if (!settings) return;
-    const connection = settings.querySelector("[data-catalog-connection]");
-    const latest = settings.querySelector("[data-catalog-latest]");
-    connection.textContent = message || ({
-      ready: "Ready",
-      detected: "Detected. Open Catalog Settings and reconnect.",
-      waiting: "Waiting for Chrome. Open Catalog Settings and check the connection."
-    })[status?.connection] || "Could not check the connection. Try again.";
+    const latest = extensions.querySelector("[data-catalog-latest]");
+    showStatus("catalog", status?.connection, message, {
+      ready: "Import items into Upgrade or Downgrade.",
+      detected: "Reconnect in Catalog settings.",
+      waiting: "Open Catalog in Chrome and check the connection."
+    });
     const timestamp = status?.snapshot?.saved_at;
     latest.hidden = !timestamp && !status?.error;
     latest.textContent = (status?.error ? "The last export attempt failed. " : "") +
-      (timestamp ? "Last successful export " + formatTime(timestamp) + "." : "No successful export yet.");
-    settings.querySelector("[data-catalog-download]").textContent = status?.connection === "ready" || timestamp
+      (timestamp ? "Last export " + formatTime(timestamp) + "." : "No successful export yet.");
+    extensions.querySelector("[data-catalog-download]").textContent = status?.connection === "ready" || timestamp
       ? "Check for updates" : "Get extension";
 
+    if (!settings) return;
     for (const button of settings.querySelectorAll("[data-catalog-import]")) {
       const picker = button.closest(".drop-picker");
       const available = !!status?.snapshot?.ids.length || status?.connection === "ready";
@@ -69,7 +79,7 @@
 
   async function refresh(interactive = false) {
     const token = ++refreshToken;
-    if (interactive) displayConnection("Checking connection…");
+    if (interactive) displayConnection("Checking…");
     try {
       const next = await request("/api/extensions/catalog");
       if (token === refreshToken) {
@@ -82,30 +92,28 @@
       }
       return next;
     } catch {
-      if (token === refreshToken) displayConnection("Could not check the connection. Try again.");
+      if (token === refreshToken) displayConnection("Check unavailable");
       return undefined;
     }
   }
 
   function displayCredentialSync(message) {
     const card = get("extension-credential-sync");
-    const connection = card.querySelector("[data-sync-connection]");
     const ready = syncStatus?.connection === "ready";
-    const statusText = message || ({
-      ready: "Ready. Manage sync in the Chrome extension.",
-      detected: "Detected. Run Repair installation and confirm the Trades folder.",
-      waiting: "Waiting for Chrome. Open Chrome and check that Credential Sync is enabled."
-    })[syncStatus?.connection] || "Could not check the connection. Try again.";
-    if (connection.textContent !== statusText) connection.textContent = statusText;
-
+    showStatus("sync", syncStatus?.connection, message, {
+      ready: "Manage sync in Chrome.",
+      detected: "Repair the installation and confirm the Trades folder.",
+      waiting: "Open Chrome with Credential Sync enabled."
+    });
     const latest = card.querySelector("[data-sync-latest]");
     const times = Object.entries(syncStatus?.last_success ?? {}).map(([provider, time]) =>
       (provider === "roblox" ? "Roblox" : "Rolimons") + " " + formatTime(time));
     latest.hidden = !times.length;
-    latest.textContent = times.length ? "Last successful sync · " + times.join(" · ") : "";
+    latest.textContent = times.length ? "Last sync · " + times.join(" · ") : "";
     card.querySelector("[data-sync-download]").textContent = ready || syncStatus?.connection === "detected" || times.length
       ? "Check for updates" : "Get extension";
 
+    if (!settings) return;
     const actions = settings.querySelector(".sync-actions");
     const button = actions.querySelector("[data-sync-settings]");
     if ((ready || times.length) && !preference(syncTipPreference)) preference(syncTipPreference, "configured");
@@ -118,7 +126,7 @@
 
   async function refreshCredentialSync(interactive = false) {
     const token = ++syncRefreshToken;
-    if (interactive) displayCredentialSync("Checking connection…");
+    if (interactive) displayCredentialSync("Checking…");
     try {
       const next = await request("/api/extensions/credentials", {signal: AbortSignal.timeout(5000)});
       if (token !== syncRefreshToken) return;
@@ -127,7 +135,7 @@
     } catch {
       if (token !== syncRefreshToken) return;
       syncStatus = {last_success: syncStatus?.last_success};
-      displayCredentialSync("Could not check the connection. Try again.");
+      displayCredentialSync("Check unavailable");
     }
   }
 
@@ -137,16 +145,42 @@
     syncTimer = setInterval(refreshCredentialSync, 15000);
   }
 
-  function reveal(section) {
-    const card = get(section.replace(/^extensions-/, "extension-"));
-    if (!card) return;
-    reMaskSettings();
-    card.closest("details").open = true;
-    card.classList.add("extension-highlight");
-    card.focus({preventScroll: true});
-    card.scrollIntoView({block: "nearest"});
-    setTimeout(() => card.classList.remove("extension-highlight"), 2000);
+  function expand(button, expanded) {
+    button.setAttribute("aria-expanded", String(expanded));
+    get(button.getAttribute("aria-controls")).hidden = !expanded;
+    if (expanded) button.closest("article").scrollIntoView({block:"nearest"});
   }
+  const toggles = extensions.querySelectorAll(".extension-toggle");
+  for (const button of toggles) {
+    button.onclick = () => expand(button, button.getAttribute("aria-expanded") !== "true");
+  }
+  function reveal(section) {
+    reMaskSettings();
+    if (!extensions.open) {
+      for (const button of toggles) expand(button, false);
+      extensions.showModal();
+      extensions.scrollTop = 0;
+      void refresh(true);
+      void refreshCredentialSync(true);
+    }
+    const card = section && get(section.replace(/^extensions-/, "extension-"));
+    if (!card) return get("extensionsTitle").focus();
+    const button = card.querySelector(".extension-toggle");
+    expand(button, true);
+    button.focus({preventScroll:true});
+    card.classList.add("is-highlighted");
+    setTimeout(() => card.classList.remove("is-highlighted"), 2000);
+  }
+  extensions.querySelector("[data-close-extensions]").onclick = () => extensions.close();
+  extensions.addEventListener("click", event => {
+    if (event.target !== extensions) return;
+    const box = extensions.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom) extensions.close();
+  });
+  extensions.querySelector("[data-check-sync]").onclick = () => refreshCredentialSync(true);
+  extensions.querySelector("[data-check-catalog]").onclick = () => refresh(true);
+  extensions.querySelector("[data-extension-diagnostics]").onclick = showDiagnostics;
 
   function drawItems(preview) {
     const target = get("catalogImportItems");
@@ -237,9 +271,8 @@
 
   function mount(body) {
     settings = body;
-    body.append(get("extensionsTemplate").content.cloneNode(true));
     const credentials = body.querySelector('[data-path="credentials.roblox_cookie"]').closest("details");
-    credentials.append(get("credentialSyncActions").content.cloneNode(true));
+    credentials.querySelector("summary").after(get("credentialSyncActions").content.cloneNode(true));
     const syncButton = credentials.querySelector("[data-sync-settings]");
     syncButton.onclick = () => reveal("extensions-credential-sync");
     credentials.querySelector("[data-sync-dismiss]").onclick = () => {
@@ -247,7 +280,6 @@
       displayCredentialSync();
       syncButton.focus();
     };
-    body.querySelector("[data-check-sync]").onclick = () => refreshCredentialSync(true);
 
     for (const button of body.querySelectorAll("[data-catalog-import]")) {
       const picker = button.closest(".drop-picker");
@@ -261,8 +293,6 @@
         button.focus();
       };
     }
-    body.querySelector("[data-check-catalog]").onclick = () => refresh(true);
-    body.querySelector("[data-extension-diagnostics]").onclick = showDiagnostics;
     displayConnection();
     void refresh();
   }
@@ -343,7 +373,7 @@
     const focused = notes.contains(document.activeElement);
     notes.hidden = true;
     if (focused) (notes.closest("#settingsOverlay")?.querySelector("[data-open-release]") ||
-      document.querySelector('button[aria-label="Settings"]')).focus();
+      (get("extensionsShortcut").getClientRects().length ? get("extensionsShortcut") : get("appMenu").querySelector("summary"))).focus();
     void request("/api/release-notes/dismiss", {method:"POST"}).catch(() => {});
   }
   for (const button of notes.querySelectorAll("[data-notes-settings]")) {

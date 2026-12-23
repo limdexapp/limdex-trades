@@ -164,8 +164,11 @@ class DropPickerTests(unittest.TestCase):
             "catalog_connection": "ready", "catalog_export": "available",
             "catalog_error": "Synthetic long response\n" * 80,
         }))
-        self.settings.get_by_role("button", name="Extensions", exact=True).click()
-        trigger = self.settings.get_by_role("button", name="Copy diagnostics")
+        expect(self.settings.get_by_role("button", name="Extensions", exact=True)).to_have_count(0)
+        p.keyboard.press("Escape")
+        p.locator("#extensionsShortcut").click()
+        expect(self.settings).to_be_hidden()
+        trigger = p.locator("#extensionsDialog").get_by_role("button", name="Diagnostics")
         for width, height in ((1280, 900), (375, 420)):
             with self.subTest(viewport=(width, height)):
                 p.set_viewport_size({"width": width, "height": height})

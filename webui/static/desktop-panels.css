@@ -1,0 +1,74 @@
+/* Same controls and layout in the two independently packaged desktop apps. */
+.release-notes, #extensionsDialog {
+  box-sizing:border-box; color:var(--text); background:var(--card);
+  border:1px solid var(--border); border-radius:12px; box-shadow:0 10px 32px #0003;
+  font:13px/1.45 var(--sans); overflow-wrap:anywhere;
+}
+.release-notes[hidden], #extensionsDialog [hidden] { display:none!important }
+.release-notes {
+  position:fixed; z-index:40; bottom:76px; right:16px; padding:12px 16px;
+  width:min(366px,calc(100vw - 32px)); max-height:calc(100dvh - 96px); overflow:auto;
+}
+#settingsOverlay .release-notes {
+  position:static; width:auto; box-shadow:none; margin:0 0 10px; flex:0 1 auto; max-height:34dvh;
+}
+.desktop-heading { display:flex; align-items:center; gap:10px; justify-content:space-between }
+.desktop-heading h2, #settingsOverlay .desktop-heading h2 {
+  font-size:15px; line-height:1.4; font-weight:600; margin:0; color:var(--text);
+}
+.desktop-close {
+  display:grid; place-items:center; border:0; padding:0; flex:none; width:30px; height:30px;
+  border-radius:6px; cursor:pointer; color:var(--muted); background:transparent;
+}
+.desktop-close:hover { background:var(--panel); color:var(--text) }
+.desktop-close::before { content:""; width:14px; height:14px; background:currentColor;
+  clip-path:polygon(10% 0,50% 40%,90% 0,100% 10%,60% 50%,100% 90%,90% 100%,50% 60%,10% 100%,0 90%,40% 50%,0 10%) }
+.release-notes ul { margin:4px 0 0; padding:0; list-style:none }
+.release-notes li :is(a,button) {
+  font:inherit; display:flex; width:100%; align-items:center; justify-content:space-between;
+  text-align:left; border:0; background:none; padding:6px 0; color:var(--text);
+  text-decoration:none; cursor:pointer; gap:12px;
+}
+.release-notes li :is(a,button):hover, .extension-toggle:hover { color:var(--accent) }
+.release-notes li :is(a,button)::after, .extension-toggle::after {
+  content:""; flex:none; width:6px; height:6px; margin-right:10px;
+  border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg);
+}
+#extensionsDialog {
+  margin:auto; width:min(552px,calc(100vw - 28px)); max-height:calc(100dvh - 32px);
+  padding:16px 20px; background:var(--bg); overflow:auto; overscroll-behavior:contain;
+}
+#extensionsDialog::backdrop { background:rgb(0 0 0 / 50%) }
+#extensionsDialog .desktop-heading { margin-bottom:14px }
+#extensionsDialog h2 { font-size:17px }
+#extensionsDialog .extension-row {
+  background:var(--card); border:1px solid var(--border); border-radius:9px; margin:8px 0;
+  scroll-margin:12px;
+}
+.extension-toggle {
+  display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; width:100%;
+  gap:12px; text-align:left; padding:15px 14px; color:var(--text); border:0;
+  background:transparent; font:600 14px/1.4 var(--sans); cursor:pointer; border-radius:9px;
+}
+.extension-toggle::after { margin:0 3px 3px; transform:rotate(45deg) }
+.extension-toggle[aria-expanded=true]::after { transform:rotate(225deg); margin-top:6px }
+.extension-status { display:flex; align-items:center; gap:7px; font:400 12px/1.5 var(--sans); color:var(--muted) }
+.extension-status::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor }
+.extension-status.connected::before { background:var(--sent) }
+.extension-setup { padding:0 14px 14px; color:var(--muted) }
+#extensionsDialog .extension-setup p { margin:0 0 5px; font-size:13px; color:inherit }
+#extensionsDialog .extension-setup p:empty { display:none }
+.extension-links { display:flex; gap:6px 14px; flex-wrap:wrap; align-items:center; margin-top:10px }
+#extensionsDialog a, #extensionsDialog .check-link { color:var(--accent); text-decoration:none; font:inherit }
+#extensionsDialog .check-link { border:0; padding:0; background:none; cursor:pointer }
+#extensionsDialog :is(a,.check-link):hover { text-decoration:underline; text-underline-offset:3px }
+#extensionsDialog .extension-row.is-highlighted { border-color:var(--accent) }
+#extensionsDialog .extension-footer { margin:14px 0 0; color:var(--muted) }
+#extensionsDialog :focus-visible, .release-notes :focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+#extensionsDialog h2:focus, .release-notes h2:focus { outline:none }
+@media(max-width:460px) {
+  #extensionsDialog { padding:12px }
+  .extension-toggle { grid-template-columns:1fr auto; gap:4px 10px; padding:12px }
+  .extension-status { grid-column:1 }
+  .extension-toggle::after { grid-column:2; grid-row:1/3 }
+}

@@ -19,6 +19,7 @@
   #settingsOverlay .drop-picker .setup-actions { grid-column:1/-1; margin-top:6px; justify-content:flex-end }
 }
 
-#settingsOverlay .drop-picker .setup-actions:has([data-dismiss-setup]:not([hidden])) { margin-top:5px }
+#settingsOverlay .drop-picker .setup-actions:has([data-dismiss-setup]:not([hidden])) { margin-top:7px }
+#settingsOverlay .drop-picker [data-dismiss-setup] { justify-content:center }
 #settingsOverlay .drop-picker [data-catalog-setup] { color:var(--on-fill); min-height:34px; padding:0 10px }
 #settingsOverlay .modal-top { flex-wrap:wrap; gap:6px }

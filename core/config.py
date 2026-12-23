@@ -11,6 +11,7 @@ import os
 import sys
 
 from core import secure_settings
+from core.credential_sync_status import STATUS_SUFFIX
 
 _SCHEMA_VERSION = 1
 
@@ -167,10 +168,13 @@ def migrate_source_data():
     with tempfile.TemporaryDirectory(dir=dst.parent, prefix=".limdex-import-") as temp:
         staged = Path(temp) / "data"
         staged.mkdir()
+        status_name = "config.json" + STATUS_SUFFIX
 
         def copy_folder(folder, target):
             # iterdir propagates permission failures instead of skipping files.
             for item in folder.iterdir():
+                if folder == src and item.name.casefold() in (status_name, status_name + ".lock"):
+                    continue  # connection evidence belongs to the original app path
                 if item.is_symlink() or item.is_junction():
                     raise OSError("Cannot import linked profile files.")
                 if item == src / ".migrated-from-source-2":

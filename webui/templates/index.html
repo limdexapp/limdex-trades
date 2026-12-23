@@ -3441,6 +3441,11 @@ function openSettings(section){
     for(const field of $("settingsBody").querySelectorAll("[data-credential]")){
       field.addEventListener("focus",()=>{if(field.value===SETTINGS_SECRET_MASK)field.select();});
     }
+    for(const group of $("settingsBody").querySelectorAll("details")){
+      group.addEventListener("toggle",()=>{
+        if(!group.open && settingsReveal && group.contains(settingsReveal.field)) reMaskSettings();
+      });
+    }
     const discord = $("settingsBody").querySelector('[data-path="discord.bot_token"]');
     window.DiscordNotifications?.mount(discord?.closest("details"));
     const sender = $("settingsBody").querySelector('[data-path="filters.last_online_max_days"]').closest("details");
@@ -3456,6 +3461,7 @@ function openSettings(section){
 function showSettings(section){
   state.settingsReturnFocus = document.activeElement;
   $("settingsOverlay").classList.add("open");
+  TradesExtensions.open();
   if(section==="inventory"){
     const field=$("set_app_user_id");
     field.closest("details").open=true;
@@ -3575,32 +3581,79 @@ function markSecretClear(id,button){
   field.dataset.clear=clear?"1":"0";
   field.disabled=clear;
   const eye = field.parentElement.querySelector(".secret-eye");
-  if(eye.getAttribute("aria-pressed")==="true") toggleSettingsSecret(id, eye, false);
+  if(settingsReveal?.field===field) reMaskSettings();
   eye.disabled = clear;
   $("settingsStatus").textContent=clear?"Save to remove this credential.":"";
 }
 const SETTINGS_SECRET_MASK = "••••••••";
-let settingsRevealTimer;
+let settingsReveal;
 function reMaskSettings(){
-  const eye = $("settingsBody").querySelector('.secret-eye[aria-pressed="true"]');
-  if(eye) toggleSettingsSecret(eye.getAttribute("aria-controls"), eye, false);
+  if(settingsReveal){
+    const {field, button, output, timer} = settingsReveal;
+    settingsReveal = undefined;
+    clearTimeout(timer);
+    if(output){
+      const restoreFocus = document.activeElement === output;
+      output.value = "";
+      output.remove();
+      field.hidden = false;
+      if(restoreFocus) button.focus();
+    }
+    field.type = "password";
+    button.setAttribute("aria-pressed", "false");
+  }
   $("settingsSecretStatus").textContent = "";
 }
-function toggleSettingsSecret(id, button, show = button.getAttribute("aria-pressed") !== "true"){
+async function toggleSettingsSecret(id, button){
   const field = $(id);
-  if(show){
-    reMaskSettings();
-    if(field.value === SETTINGS_SECRET_MASK){
-      $("settingsSecretStatus").textContent = "Saved values stay masked. You can show a new value before saving.";
-      return;
-    }
+  const hiding = settingsReveal?.field === field;
+  reMaskSettings();
+  if(hiding || field.disabled) return;
+  const saved = field.value === SETTINGS_SECRET_MASK;
+  const api = winApi();
+  if(saved && !api?.reveal_saved_credential){
+    $("settingsSecretStatus").textContent = "Open the Trades desktop window to show a saved value.";
+    return;
   }
-  field.type = show ? "text" : "password";
-  button.setAttribute("aria-pressed", String(show));
-  clearTimeout(settingsRevealTimer);
-  if(show) settingsRevealTimer = setTimeout(()=>toggleSettingsSecret(id, button, false), 15000);
+  const pending = {field, button, timer: setTimeout(reMaskSettings, 15000)};
+  settingsReveal = pending;
+  button.setAttribute("aria-pressed", "true");
+  if(!saved){
+    field.type = "text";
+    return;
+  }
+  let value;
+  try{
+    value = await api.reveal_saved_credential(field.dataset.path);
+  }catch{
+    // A failed bridge call can leave a value in its exception. Keep the message generic.
+  }
+  if(settingsReveal !== pending) return;
+  if(!field.isConnected || field.value !== SETTINGS_SECRET_MASK || !field.closest("details").open){
+    reMaskSettings();
+    return;
+  }
+  if(typeof value !== "string" || !value){
+    reMaskSettings();
+    $("settingsSecretStatus").textContent = "Could not show the saved value. Reopen Settings and try again.";
+    return;
+  }
+  const output = document.createElement("input");
+  output.type = "text";
+  output.readOnly = true;
+  output.autocomplete = "off";
+  output.spellcheck = false;
+  output.dataset.savedCredential = "";
+  output.setAttribute("aria-label", field.labels[0].textContent);
+  output.value = value;
+  pending.output = output;
+  field.hidden = true;
+  field.after(output);
 }
 window.addEventListener("blur", reMaskSettings);
+document.addEventListener("visibilitychange", ()=>{
+  if(document.hidden) reMaskSettings();
+});
 function settingsChanges(before,after){
   const changed={};
   for(const key of Object.keys(before||{})) if(!Object.hasOwn(after,key)) changed[key]=null;
@@ -3699,8 +3752,7 @@ async function saveSettings(){
         const [section,key]=el.dataset.path.split(".");
         const masked=clear.includes(el.dataset.path) ? "" :
           (root[section][key]?.trim() ? SETTINGS_SECRET_MASK : state.settingsCfg[section][key] || "");
-        const eye = el.parentElement.querySelector(".secret-eye");
-        if(eye.getAttribute("aria-pressed")==="true")toggleSettingsSecret(el.id,eye,false);
+        if(settingsReveal?.field===el) reMaskSettings();
         if(el.value===submittedSecrets.get(el))el.value=masked;
         root[section][key]=masked;
         if(clear.includes(el.dataset.path) && el.dataset.clear==="1")markSecretClear(el.id,el.parentElement.lastElementChild);

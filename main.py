@@ -188,11 +188,37 @@ def _update_busy():
 
 
 class WindowApi:
-    """Bridge for the custom title bar (the window is frameless)."""
+    """Bridge for the Trades desktop window."""
 
-    def __init__(self):
+    def __init__(self, origin):
+        self._origin = origin
         self._window = None
         self._maximized = False
+
+    def reveal_saved_credential(self, field):
+        """Read one saved field in the app window without serving it over HTTP."""
+        from urllib.parse import urlsplit
+        from core import config, secure_settings
+
+        if not isinstance(field, str):
+            return None
+        section, _, key = field.partition(".")
+        if (section not in ("credentials", "rolimons", "discord")
+                or key not in secure_settings.FIELDS[section]
+                or (section == "discord" and key != "bot_token")):
+            return None
+        try:
+            page = urlsplit(self._window.get_current_url() or "")
+            if f"{page.scheme}://{page.netloc}" != self._origin or page.path not in ("", "/"):
+                return None
+            document = secure_settings.read(config.config_path())
+            fields = document.get(section)
+            value = fields.get(key) if isinstance(fields, dict) else None
+            if isinstance(value, str) and value and value != secure_settings.MASK:
+                return value
+        except (AttributeError, OSError, ValueError, RecursionError):
+            pass
+        return None
 
     def get_update(self):
         return self._updater.status()
@@ -290,7 +316,7 @@ def _run_app():
 
     try:
         import webview
-        api = WindowApi()
+        api = WindowApi(f"http://127.0.0.1:{port}")
         initial_width, initial_height = _initial_window_size()
         window = webview.create_window("Limdex Trades", f"http://127.0.0.1:{port}",
                                        width=initial_width, height=initial_height, resizable=True,

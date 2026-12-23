@@ -19,7 +19,7 @@ from decimal import Decimal, InvalidOperation
 from flask import Flask, g, jsonify, request, render_template, Response, make_response, send_file
 
 from core import config as core_config, secure_settings
-from core import catalog_transfer, recipient_metrics, state
+from core import catalog_transfer, credential_sync_status, recipient_metrics, state
 from core.updates import VERSION
 from core import workspace
 from gate import ccid_gate
@@ -685,6 +685,7 @@ def _same_origin_write():
 
 def create_app(*, warm_context=False, prior_install=None):
     app = Flask(__name__)
+    credential_sync_seen = None
     from webui import discord_connections
     discord_connections.register(app)
     # Cap the request body. Same value the Rolimons app uses. The largest real
@@ -705,6 +706,8 @@ def create_app(*, warm_context=False, prior_install=None):
         text/plain cross-site POST do exactly that)."""
         if not _host_allowed(request.host):
             return jsonify({"error": "forbidden host"}), 403
+        if request.endpoint == "credential_sync_presence" and request.method == "POST":
+            return None  # only the fixed, credential-free beacon is exempt
         if request.method in _MUTATING_METHODS and not _same_origin_write():
             return jsonify({"error": "cross-site request blocked"}), 403
         return None
@@ -747,6 +750,29 @@ def create_app(*, warm_context=False, prior_install=None):
     @app.get("/api/extensions/catalog")
     def catalog_extension():
         return jsonify(catalog_transfer.latest()), 200, {"Cache-Control": "no-store"}
+
+    @app.post("/api/extensions/presence/credentials")
+    def credential_sync_presence():
+        nonlocal credential_sync_seen
+        marker = b"limdex-presence-v1"
+        if (request.host != "127.0.0.1:5000" or request.remote_addr != "127.0.0.1"
+                or request.query_string
+                or not re.fullmatch(r"chrome-extension://[a-p]{32}", request.headers.get("Origin", ""))
+                or request.headers.get("Sec-Fetch-Mode") not in ("cors", "no-cors")
+                or request.headers.get("Cookie") or request.headers.get("Authorization")
+                or request.mimetype != "text/plain" or request.content_length != len(marker)
+                or request.get_data(cache=False) != marker):
+            return "", 403
+        credential_sync_seen = time.monotonic()
+        return "", 204
+
+    @app.get("/api/extensions/credentials")
+    def credential_sync_extension():
+        if request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
+            return "", 403
+        beacon = (credential_sync_seen is not None
+                  and time.monotonic() - credential_sync_seen <= credential_sync_status.FRESH_SECONDS)
+        return jsonify(credential_sync_status.latest(core_config.config_path(), beacon=beacon))
 
     @app.get("/api/extensions/diagnostics")
     def extension_diagnostics():

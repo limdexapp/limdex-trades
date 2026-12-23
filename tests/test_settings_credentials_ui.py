@@ -25,8 +25,10 @@ class CredentialSettingsTests(unittest.TestCase):
         self.saved_patches = []
         self.hold_save = False
         self.pending_save = None
+        self.sync_state = {"connection": "waiting", "last_success": {}}
         self.page.route("**/api/config?full=1", lambda route: route.fulfill(json=self.config))
         self.page.route("**/api/config", self.save_config)
+        self.page.route("**/api/extensions/credentials", lambda route: route.fulfill(json=self.sync_state))
         self.page.goto("http://startup.test/")
         self.page.get_by_role("button", name="Start fresh", exact=True).click()
         self.open_credentials()
@@ -44,7 +46,7 @@ class CredentialSettingsTests(unittest.TestCase):
         self.page.get_by_role("button", name="Settings", exact=True).click()
         self.page.get_by_text("Credentials", exact=True).click()
 
-    def test_saved_placeholders_are_never_revealed_or_submitted_by_the_eye(self):
+    def test_browser_without_desktop_bridge_keeps_saved_placeholders_masked(self):
         page = self.page
         requests = []
         page.on("request", lambda req: requests.append(req))
@@ -54,10 +56,124 @@ class CredentialSettingsTests(unittest.TestCase):
             eye.click()
             expect(eye).to_have_attribute("aria-pressed", "false")
             expect(page.locator("#" + field)).to_have_attribute("type", "password")
-            expect(page.locator("#settingsSecretStatus")).to_contain_text("Saved values stay masked.")
+            expect(page.locator("#settingsSecretStatus")).to_contain_text("Open the Trades desktop window")
         self.assertNotIn("/api/config", [urlsplit(req.url).path for req in requests])
         page.get_by_role("button", name="Save changes", exact=True).click()
         expect(page.locator("#settingsStatus")).to_have_text("No changes to save.")
+        self.assertEqual(self.saved_patches, [])
+
+    def test_saved_reveal_is_field_scoped_and_never_changes_the_settings_input(self):
+        page = self.page
+        page.evaluate("""() => {
+          window.revealCalls = [];
+          window.pywebview = {api: {reveal_saved_credential(path) {
+            window.revealCalls.push(path);
+            return Promise.resolve("fixture-saved-" + path);
+          }}};
+        }""")
+        page.clock.install()
+        roblox = page.get_by_role("button", name="Show Roblox Cookie", exact=True)
+        rolimons = page.get_by_role("button", name="Show Rolimons _RoliData", exact=True)
+        visible = page.locator("[data-saved-credential]")
+        roblox.press("Space")
+        expect(roblox).to_have_attribute("aria-pressed", "true")
+        expect(visible).to_have_value("fixture-saved-credentials.roblox_cookie")
+        expect(page.locator("#set_credentials_roblox_cookie")).to_have_value("•" * 8)
+        expect(page.locator("#set_rolimons_roli_data")).to_be_visible()
+        rolimons.click()
+        expect(roblox).to_have_attribute("aria-pressed", "false")
+        expect(visible).to_have_count(1)
+        expect(visible).to_have_value("fixture-saved-rolimons.roli_data")
+        rolimons.click()
+        expect(visible).to_have_count(0)
+        self.assertEqual(page.evaluate("window.revealCalls"), ["credentials.roblox_cookie", "rolimons.roli_data"])
+        roblox.click()
+        expect(visible).to_be_visible()
+        page.clock.fast_forward(15_001)
+        expect(visible).to_have_count(0)
+        roblox.click()
+        expect(visible).to_be_visible()
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        expect(visible).to_have_count(0)
+
+        roblox.click()
+        expect(visible).to_be_visible()
+        page.get_by_role("button", name="Close", exact=True).click()
+        expect(visible).to_have_count(0)
+        self.open_credentials()
+        roblox.click()
+        expect(visible).to_be_visible()
+        page.get_by_role("button", name="Save changes", exact=True).click()
+        expect(visible).to_have_count(0)
+        expect(page.locator("#settingsStatus")).to_have_text("No changes to save.")
+        self.assertEqual(self.saved_patches, [])
+
+    def test_close_cancels_a_pending_saved_reveal_and_keeps_the_draft(self):
+        page = self.page
+        page.evaluate("""() => {
+          window.pywebview = {api: {reveal_saved_credential() {
+            return new Promise(resolve => {window.finishReveal = resolve;});
+          }}};
+        }""")
+        draft = page.locator("#set_credentials_roblox_cloud_api_key")
+        draft.fill("fixture-unsaved")
+        eye = page.get_by_role("button", name="Show Roblox Cookie", exact=True)
+        eye.click()
+        page.wait_for_function("window.finishReveal !== undefined")
+        page.keyboard.press("Escape")
+        page.evaluate("window.finishReveal('fixture-late-saved-value')")
+        self.open_credentials()
+        expect(eye).to_have_attribute("aria-pressed", "false")
+        expect(page.locator("[data-saved-credential]")).to_have_count(0)
+        expect(draft).to_have_value("fixture-unsaved")
+
+    def test_sync_status_guide_focus_and_recovery_preserve_draft(self):
+        page = self.page
+        target = "https://limdex.app/docs-credential-sync#credential-sync-guide"
+        page.context.route("https://limdex.app/docs-credential-sync", lambda route: route.fulfill(body="Guide fixture"))
+        draft = page.locator("#set_credentials_roblox_cloud_api_key")
+        draft.fill("fixture-draft")
+        credentials_link = page.locator(".sync-actions").get_by_role("link", name="Watch guide for Credential Sync")
+        action = page.locator("[data-sync-settings]")
+        action.focus()
+        action.press("Tab")
+        expect(credentials_link).to_be_focused()
+        with page.expect_popup() as popup:
+            credentials_link.press("Enter")
+        popup.value.wait_for_url(target)
+        popup.value.close()
+        expect(draft).to_have_value("fixture-draft")
+        page.locator("[data-sync-dismiss]").click()
+        expect(action).to_be_focused()
+        expect(page.locator("[data-sync-tip]")).to_be_hidden()
+
+        action.press("Enter")
+        card = page.locator("#extension-credential-sync")
+        expect(card).to_be_focused()
+        expect(card.get_by_role("status")).to_contain_text("Waiting for Chrome")
+        expect(card.locator("[data-sync-latest]")).to_be_hidden()
+        guide = card.get_by_role("link", name="Watch guide for Credential Sync")
+        expect(guide).to_have_attribute("href", target)
+        expect(guide).to_have_attribute("target", "_blank")
+        expect(card.get_by_role("link", name="Repair installation")).to_have_attribute(
+            "href", "https://limdex.app/docs-credential-sync#credential-sync-repair")
+
+        check = card.get_by_role("button", name="Check connection")
+        self.sync_state = {"connection": "detected", "last_success": {"roblox": 1797902400}}
+        check.click()
+        expect(card.get_by_role("status")).to_contain_text("Detected")
+        expect(card.locator("[data-sync-latest]")).to_contain_text("Last successful sync · Roblox")
+        expect(action).to_have_text("Set up Credential Sync")
+        self.sync_state["connection"] = "ready"
+        check.click()
+        expect(card.get_by_role("status")).to_contain_text("Ready")
+        expect(action).to_have_text("Manage sync")
+        expect(draft).to_have_value("fixture-draft")
+        self.sync_state["connection"] = "waiting"
+        check.click()
+        expect(card.get_by_role("status")).to_contain_text("Waiting for Chrome")
+        expect(card.locator("[data-sync-latest]")).to_contain_text("Last successful sync · Roblox")
+        expect(page.locator("[data-sync-tip]")).to_be_hidden()
         self.assertEqual(self.saved_patches, [])
 
     def test_cancel_clear_and_close_keep_the_saved_placeholder_and_draft_masked(self):

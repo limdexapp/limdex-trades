@@ -37,10 +37,16 @@ class ProfileSafety(unittest.TestCase):
     def test_fresh_import_is_complete_and_runs_once(self):
         settings = self.source / "config.json"
         settings.write_bytes(b'{"app":{"theme":"dark"}}')
+        status = self.source / "config.json.credential-sync-status.json"
+        status.write_bytes(b'{"version":1}')
+        status.with_suffix(".json.lock").touch()
         (self.source / "saves").mkdir()
         (self.source / "saves/café.json").write_bytes(b"{}")
         self.assertEqual(config.ensure_ready()["app"]["theme"], "dark")
         self.assertEqual((self.dest / "saves/café.json").read_bytes(), b"{}")
+        self.assertFalse((self.dest / status.name).exists())
+        self.assertFalse((self.dest / status.with_suffix(".json.lock").name).exists())
+        self.assertEqual(status.read_bytes(), b'{"version":1}')
         settings.write_bytes(b'{"app":{"theme":"light"}}')
         self.assertEqual(config.ensure_ready()["app"]["theme"], "dark")
 

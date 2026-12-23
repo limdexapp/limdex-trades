@@ -93,7 +93,9 @@ class CredentialSyncStatusTests(unittest.TestCase):
             {"environ_base": {"REMOTE_ADDR": "192.0.2.1"}},
         ):
             with self.subTest(override=override):
-                self.assertEqual(self.send_beacon(**override).status_code, 403)
+                response = self.send_beacon(**override)
+                self.assertEqual(response.status_code, 403)
+                self.assertNotIn("Access-Control-Allow-Origin", response.headers)
         self.assertEqual(self.status()["connection"], "waiting")
         with patch.object(server, "_build_context", side_effect=AssertionError("A beacon cannot sync")):
             response = self.send_beacon()
@@ -101,6 +103,13 @@ class CredentialSyncStatusTests(unittest.TestCase):
             self.assertFalse(response.data)
             self.assertNotIn("Access-Control-Allow-Origin", response.headers)
             self.assertEqual(self.status()["connection"], "detected")
+            cors = self.send_beacon(headers={**self.headers, "Sec-Fetch-Mode": "cors"})
+            self.assertEqual(cors.status_code, 204)
+            self.assertFalse(cors.data)
+            self.assertEqual(cors.headers["Access-Control-Allow-Origin"], self.headers["Origin"])
+            self.assertIn("Origin", cors.headers["Vary"])
+            self.assertNotIn("Access-Control-Allow-Credentials", cors.headers)
+            self.assertNotIn("Access-Control-Allow-Origin", self.client.get(STATUS).headers)
         self.assertEqual(self.config.read_text(encoding="utf-8"), "{}")
         self.assertFalse(self.sidecar.exists())
         self.monotonic.return_value += credential_sync_status.FRESH_SECONDS + 1

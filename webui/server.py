@@ -755,16 +755,21 @@ def create_app(*, warm_context=False, prior_install=None):
     def credential_sync_presence():
         nonlocal credential_sync_seen
         marker = b"limdex-presence-v1"
+        origin = request.headers.get("Origin", "")
+        mode = request.headers.get("Sec-Fetch-Mode")
         if (request.host != "127.0.0.1:5000" or request.remote_addr != "127.0.0.1"
                 or request.query_string
-                or not re.fullmatch(r"chrome-extension://[a-p]{32}", request.headers.get("Origin", ""))
-                or request.headers.get("Sec-Fetch-Mode") not in ("cors", "no-cors")
+                or not re.fullmatch(r"chrome-extension://[a-p]{32}", origin)
+                or mode not in ("cors", "no-cors")
                 or request.headers.get("Cookie") or request.headers.get("Authorization")
                 or request.mimetype != "text/plain" or request.content_length != len(marker)
                 or request.get_data(cache=False) != marker):
             return "", 403
         credential_sync_seen = time.monotonic()
-        return "", 204
+        headers = {"Vary": "Origin, Sec-Fetch-Mode"}
+        if mode == "cors":
+            headers["Access-Control-Allow-Origin"] = origin
+        return "", 204, headers
 
     @app.get("/api/extensions/credentials")
     def credential_sync_extension():

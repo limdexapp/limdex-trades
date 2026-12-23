@@ -72,7 +72,7 @@ class DropPickerTests(unittest.TestCase):
         expect(self.first.locator(".drop-chip")).to_have_text("Happy Face")
         expect(self.second.locator(".drop-chip")).to_have_count(0)
 
-    def test_no_overflow_and_cancel(self):
+    def test_picker_escape_clears_search_and_settings_escape_keeps_unsaved_selection(self):
         p = self.page
         p.set_viewport_size({"width": 375, "height": 700})
         search = self.first.locator(".drop-picker input")
@@ -86,10 +86,45 @@ class DropPickerTests(unittest.TestCase):
         expect(self.first.locator(".drop-match")).to_have_count(1)
         p.keyboard.press("Escape")
         expect(self.first.locator(".drop-matches")).to_be_hidden()
+        expect(search).to_have_value("")
+        expect(search).to_be_focused()
         expect(self.settings).to_be_visible()
         p.keyboard.press("Escape")
+        expect(self.settings).to_be_hidden()
         self.open()
-        expect(self.first.locator(".drop-chip")).to_have_count(1)
+        expect(self.first.locator(".drop-chip")).to_have_count(2)
+        self.assertEqual(self.cfg["drop_detection"]["drop_whitelist"], [101])
+        self.assertEqual(self.posts, [])
+
+    def test_cancel_catalog_replace_keeps_the_original_list_and_an_unrelated_draft(self):
+        p = self.page
+        p.route("**/api/extensions/catalog", lambda route: route.fulfill(json={
+            "connection": "ready", "snapshot": {
+                "ids": [202], "saved_at": 1_800_000_000, "revision": "a" * 32, "invalid": 0,
+            }, "error": None,
+        }))
+        self.cfg["finders"]["upgrade"]["whitelisted_ids"] = [101]
+        p.keyboard.press("Escape")
+        self.open()
+        search = self.first.locator(".drop-picker input")
+        search.fill("happy")
+        self.first.locator(".drop-match").click()
+        expect(self.first.locator(".drop-chip")).to_have_count(2)
+
+        self.settings.locator("summary").get_by_text("Upgrade", exact=True).click()
+        picker = self.settings.locator('[data-path="finders.upgrade.whitelisted_ids"]')
+        picker.get_by_role("button", name="Import from Catalog").click()
+        preview = p.locator("#catalogImportDialog")
+        preview.get_by_role("button", name="Replace list").click()
+        expect(p.locator("#catalogReplaceDialog")).to_be_visible()
+        p.keyboard.press("Escape")
+        expect(p.locator("#catalogReplaceDialog")).to_be_hidden()
+        preview.get_by_role("button", name="Cancel").click()
+        expect(preview).to_be_hidden()
+        expect(picker.locator(".drop-chip")).to_have_text("Blue Crown")
+        expect(self.first.locator(".drop-chip")).to_have_count(2)
+        self.assertEqual(self.cfg["finders"]["upgrade"]["whitelisted_ids"], [101])
+        self.assertEqual(self.cfg["drop_detection"]["drop_whitelist"], [101])
         self.assertEqual(self.posts, [])
 
     def test_lookup_failure_retains_saved_id(self):

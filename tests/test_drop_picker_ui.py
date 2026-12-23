@@ -100,7 +100,7 @@ class DropPickerTests(unittest.TestCase):
         p = self.page
         p.route("**/api/extensions/catalog", lambda route: route.fulfill(json={
             "connection": "ready", "snapshot": {
-                "ids": [202], "saved_at": 1_800_000_000, "revision": "a" * 32, "invalid": 0,
+                "ids": list(range(201, 281)), "saved_at": 1_800_000_000, "revision": "a" * 32, "invalid": 0,
             }, "error": None,
         }))
         self.cfg["finders"]["upgrade"]["whitelisted_ids"] = [101]
@@ -113,18 +113,72 @@ class DropPickerTests(unittest.TestCase):
 
         self.settings.locator("summary").get_by_text("Upgrade", exact=True).click()
         picker = self.settings.locator('[data-path="finders.upgrade.whitelisted_ids"]')
-        picker.get_by_role("button", name="Import from Catalog").click()
-        preview = p.locator("#catalogImportDialog")
-        preview.get_by_role("button", name="Replace list").click()
-        expect(p.locator("#catalogReplaceDialog")).to_be_visible()
-        p.keyboard.press("Escape")
-        expect(p.locator("#catalogReplaceDialog")).to_be_hidden()
-        preview.get_by_role("button", name="Cancel").click()
-        expect(preview).to_be_hidden()
+        trigger = picker.get_by_role("button", name="Import from Catalog")
+        for width, height in ((1280, 900), (375, 420)):
+            with self.subTest(viewport=(width, height)):
+                p.set_viewport_size({"width": width, "height": height})
+                trigger.click()
+                preview = p.locator("#catalogImportDialog")
+                expect(preview.locator("h3")).to_be_focused()
+                items = preview.get_by_role("list", name="Catalog export items")
+                expect(items.locator("li")).to_have_count(80)
+                expect(preview.get_by_role("button", name="Cancel")).to_be_in_viewport()
+                self.assert_centered(preview)
+                self.assert_keyboard_scroll(items)
+                replace = preview.get_by_role("button", name="Replace list")
+                replace.click()
+                confirmation = p.locator("#catalogReplaceDialog")
+                expect(confirmation.get_by_role("button", name="Back")).to_be_focused()
+                self.assert_centered(confirmation)
+                p.keyboard.press("Escape")
+                expect(confirmation).to_be_hidden()
+                expect(replace).to_be_focused()
+                preview.get_by_role("button", name="Cancel").click()
+                expect(preview).to_be_hidden()
+                expect(trigger).to_be_focused()
         expect(picker.locator(".drop-chip")).to_have_text("Blue Crown")
-        expect(self.first.locator(".drop-chip")).to_have_count(2)
+        self.assertEqual(self.first.locator(".drop-picker").evaluate("el => el.selectedIds()"),
+                         [101, 158380697314856])
         self.assertEqual(self.cfg["finders"]["upgrade"]["whitelisted_ids"], [101])
         self.assertEqual(self.cfg["drop_detection"]["drop_whitelist"], [101])
+        self.assertEqual(self.posts, [])
+
+    def assert_centered(self, dialog):
+        expect(dialog).to_be_visible()
+        box = dialog.bounding_box()
+        viewport = self.page.viewport_size
+        for axis, extent in (("x", "width"), ("y", "height")):
+            self.assertGreaterEqual(box[axis], 15)
+            self.assertAlmostEqual(box[axis] * 2 + box[extent], viewport[extent], delta=2)
+
+    def assert_keyboard_scroll(self, region):
+        self.assertTrue(region.evaluate("el => el.scrollHeight > el.clientHeight"))
+        region.focus()
+        region.press("PageDown")
+        self.page.wait_for_function("document.activeElement.scrollTop > 0")
+
+    def test_tall_diagnostics_centers_scrolls_and_restores_focus(self):
+        p = self.page
+        p.route("**/api/extensions/diagnostics", lambda route: route.fulfill(json={
+            "product": "Limdex Trades", "version": "0.2.4", "architecture": "x64",
+            "catalog_connection": "ready", "catalog_export": "available",
+            "catalog_error": "Synthetic long response\n" * 80,
+        }))
+        self.settings.get_by_role("button", name="Extensions", exact=True).click()
+        trigger = self.settings.get_by_role("button", name="Copy diagnostics")
+        for width, height in ((1280, 900), (375, 420)):
+            with self.subTest(viewport=(width, height)):
+                p.set_viewport_size({"width": width, "height": height})
+                trigger.click()
+                dialog = p.locator("#tradesDiagnostics")
+                details = dialog.locator("pre")
+                expect(details).to_contain_text("Synthetic long response")
+                expect(dialog.get_by_role("button", name="Close")).to_be_in_viewport()
+                self.assert_centered(dialog)
+                self.assert_keyboard_scroll(details)
+                p.keyboard.press("Escape")
+                expect(dialog).to_be_hidden()
+                expect(trigger).to_be_focused()
         self.assertEqual(self.posts, [])
 
     def test_lookup_failure_retains_saved_id(self):

@@ -27,6 +27,17 @@ class SettingsLayoutTest(unittest.TestCase):
         self.assertEqual(len(regrouped),len(set(regrouped)))
         self.assertTrue(result["unchanged"])
 
+    def test_finder_and_sender_switches_follow_all_entry_fields(self):
+        template=(ROOT/"webui/templates/index.html").read_text(encoding="utf-8")
+        groups=dict(json.loads(re.search(r"const SET_GROUPS = (\[.*?\n\]);",template,re.S)[1]))
+        for name, switches in {
+            "Downgrade":{"exclude_bundles","include_unassigned_demand"},
+            "Upgrade":{"exclude_bundles","include_unassigned_demand","prioritize_rap_over_demand"},
+            "Sender":{"only_one_trade_per_tradegroup","disable_startup_warnings"},
+        }.items():
+            with self.subTest(name=name):
+                self.assertEqual({path.split(".")[-1] for path in groups[name][-len(switches):]}, switches)
+
     def test_usd_eligibility_is_settings_only_and_override_header_is_provider_neutral(self):
         template=(ROOT/"webui/templates/index.html").read_text(encoding="utf-8")
         combo=template.split('id="targetModal"',1)[1].split('<!-- custom trade popup',1)[0]

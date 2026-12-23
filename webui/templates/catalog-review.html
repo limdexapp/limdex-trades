@@ -1,29 +1,20 @@
 <dialog id="catalogImportDialog" class="catalog-review" aria-labelledby="catalogImportTitle">
   <h3 id="catalogImportTitle" tabindex="-1"></h3>
   <p id="catalogImportStatus" role="status"></p>
-  <p id="catalogImportNew" role="status" hidden>New export available. Reopen to review it.</p>
   <p id="catalogImportWarnings" role="status" hidden></p>
   <div class="catalog-tools">
     <input type="search" id="catalogSearch" aria-label="Find in export by name or ID" placeholder="Find by name or ID" hidden>
-    <div id="catalogPager" hidden>
-      <button type="button" class="btn" id="catalogPrev" aria-label="Previous page">‹</button>
-      <select id="catalogPages" aria-label="Jump to items"></select>
-      <button type="button" class="btn" id="catalogNext" aria-label="Next page">›</button>
-    </div>
+    <nav id="catalogPager" class="catalog-paging" aria-label="Export pages" hidden>
+      <button type="button" id="catalogPrev" aria-label="Previous page">‹</button>
+      <span id="catalogPageStatus" role="status" class="page-status"></span>
+      <button type="button" id="catalogNext" aria-label="Next page">›</button>
+    </nav>
   </div>
   <ul id="catalogImportItems" aria-label="Catalog export items" tabindex="0"></ul>
   <p id="catalogNoMatches" role="status" hidden>No matches</p>
   <div class="review-actions">
     <button type="button" class="btn btn-primary" id="catalogImportAdd">Add to existing</button>
-    <button type="button" class="btn btn-ghost" id="catalogImportReplace">Replace list</button>
     <button type="button" class="btn btn-ghost" data-close-import>Cancel</button>
   </div>
 </dialog>
-<dialog id="catalogReplaceDialog" class="catalog-review" aria-labelledby="catalogReplaceTitle">
-  <h3 id="catalogReplaceTitle"></h3>
-  <p id="catalogReplaceCounts"></p>
-  <div class="review-actions">
-    <button type="button" class="btn btn-ghost" data-close-replace autofocus>Back</button>
-    <button type="button" class="btn btn-primary" id="catalogImportConfirm">Confirm replacement</button>
-  </div>
-</dialog>
+<div id="actionError" popover="manual"><span role="alert"></span><button class="desktop-close" type="button" aria-label="Dismiss error"></button></div>

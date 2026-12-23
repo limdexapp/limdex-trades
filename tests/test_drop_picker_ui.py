@@ -96,7 +96,7 @@ class DropPickerTests(unittest.TestCase):
         self.assertEqual(self.cfg["drop_detection"]["drop_whitelist"], [101])
         self.assertEqual(self.posts, [])
 
-    def test_cancel_catalog_replace_keeps_the_original_list_and_an_unrelated_draft(self):
+    def test_cancel_catalog_import_keeps_the_original_list_and_an_unrelated_draft(self):
         p = self.page
         p.route("**/api/extensions/catalog", lambda route: route.fulfill(json={
             "connection": "ready", "snapshot": {
@@ -125,15 +125,7 @@ class DropPickerTests(unittest.TestCase):
                 expect(preview.get_by_role("button", name="Cancel")).to_be_in_viewport()
                 self.assert_centered(preview)
                 self.assert_keyboard_scroll(items)
-                replace = preview.get_by_role("button", name="Replace list", exact=False)
-                replace.click()
-                confirmation = p.locator("#catalogReplaceDialog")
-                expect(confirmation.get_by_role("button", name="Back")).to_be_focused()
-                expect(preview).to_be_hidden()
-                self.assert_centered(confirmation)
-                p.keyboard.press("Escape")
-                expect(confirmation).to_be_hidden()
-                expect(replace).to_be_focused()
+                expect(preview.get_by_role("button", name="Replace list")).to_have_count(0)
                 preview.get_by_role("button", name="Cancel").click()
                 expect(preview).to_be_hidden()
                 expect(trigger).to_be_focused()
@@ -178,6 +170,7 @@ class DropPickerTests(unittest.TestCase):
             p.evaluate("TradesExtensions.refresh()")
             trigger.click()
             p.locator("#catalogImportAdd").click()
+            expect(p.locator("#catalogImportDialog")).to_be_hidden()
             self.assertIn(201, picker.evaluate("el=>el.selectedIds()"))
         self.assertEqual(self.posts, [])
 
@@ -318,7 +311,7 @@ class DropPickerTests(unittest.TestCase):
             return measure() === after;
         }"""))
 
-    def test_large_exports_both_exclusion_lists_search_page_and_confirm(self):
+    def test_large_exports_both_exclusion_lists_search_page_and_revalidate(self):
         p = self.page
         self.rows.extend({"id":i, "name":f"Sample {i}"} for i in range(1000,1500))
         data = {"connection":"waiting","snapshot":{"ids":[101]+list(range(1000,1500))+[1001],
@@ -337,19 +330,23 @@ class DropPickerTests(unittest.TestCase):
             expect(p.locator("#catalogImportTitle")).to_contain_text("Excluded items")
             expect(p.locator("#catalogImportWarnings")).to_contain_text("Only include")
             expect(p.locator("#catalogImportItems li")).to_have_count(40)
-            p.locator("#catalogPages").select_option(index=12)
+            for _ in range(12):
+                p.locator("#catalogNext").click()
+            expect(p.locator("#catalogNext")).to_be_disabled()
             expect(p.locator("#catalogImportItems li")).to_have_count(21)
             p.locator("#catalogSearch").fill("Sample 1499")
             expect(p.locator("#catalogImportItems li")).to_have_count(1)
             expect(p.locator("#catalogImportAdd")).to_have_text("Add all (500)")
             p.locator("#catalogImportAdd").click()
+            expect(p.locator("#catalogImportDialog")).to_be_hidden()
             self.assertEqual(excluded.evaluate("el=>el.selectedIds()"),[99]+list(range(1000,1500)))
             excluded.locator("[data-catalog-import]").click()
-            p.locator("#catalogImportReplace").click()
-            expect(p.locator("#catalogReplaceTitle")).to_contain_text("Excluded items")
-            expect(p.locator("#catalogReplaceCounts")).to_contain_text("501 selected now, 500")
-            p.locator("#catalogImportConfirm").click()
-            self.assertEqual(excluded.evaluate("el=>el.selectedIds()"),list(range(1000,1500)))
+            data["error"]="SAVE_FAILED"
+            p.locator("#catalogImportAdd").click()
+            expect(p.locator("#actionError")).to_contain_text("Failed to import")
+            p.locator("#actionError button").click()
+            data["error"]=None
+            self.assertEqual(excluded.evaluate("el=>el.selectedIds()"),[99]+list(range(1000,1500)))
             self.assertEqual(include.evaluate("el=>el.selectedIds()"),[101])
             include.locator("[data-catalog-import]").click()
             expect(p.locator("#catalogImportWarnings")).to_contain_text("500 skipped")
@@ -358,7 +355,7 @@ class DropPickerTests(unittest.TestCase):
         self.settings.get_by_role("button",name="Save changes").click()
         expect(p.locator("#settingsStatus")).to_have_text("Saved.")
         for owner in ("upgrade","combo"):
-            self.assertEqual(self.posts[-1]["finders"][owner]["blacklisted_ids"],list(range(1000,1500)))
+            self.assertEqual(self.posts[-1]["finders"][owner]["blacklisted_ids"],[99]+list(range(1000,1500)))
 
     def test_catalog_setup_dismissal_is_local_to_each_finder(self):
         p = self.page
@@ -369,7 +366,7 @@ class DropPickerTests(unittest.TestCase):
         self.settings.get_by_text("Downgrade",exact=True).click()
         p.locator('[data-path="finders.upgrade.whitelisted_ids"] [data-dismiss-setup]').click()
         p.evaluate("TradesExtensions.refresh()")
-        expect(p.locator("[data-catalog-setup]:visible")).to_have_count(1)
+        expect(p.locator("[data-catalog-setup]:visible")).to_have_count(3)
         expect(p.locator("[data-catalog-import]:visible")).to_have_count(0)
         data["connection"]="ready"
         p.evaluate("TradesExtensions.refresh()")

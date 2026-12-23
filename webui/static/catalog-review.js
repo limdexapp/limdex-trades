@@ -26,18 +26,32 @@ window.SetupPrompt = (() => {
   return {dismissed, dismiss, update};
 })();
 
+window.actionError = message => {
+  const box = document.getElementById("actionError");
+  const host = document.querySelector("dialog[open]:modal") || document.body;
+  if (host !== document.body && host !== box.parentElement)
+    host.addEventListener("close", () => {
+      if (box.parentElement === host) { box.hidePopover(); document.body.append(box); }
+    }, {once:true});
+  if (host !== box.parentElement) host.append(box);
+  box.querySelector("span").textContent = message;
+  box.querySelector("button").onclick = () => box.hidePopover();
+  box.showPopover();
+};
+
 window.CatalogReview = (() => {
   const get = id => document.getElementById(id);
-  const dialog = get("catalogImportDialog"), confirm = get("catalogReplaceDialog");
+  const dialog = get("catalogImportDialog");
   const search = get("catalogSearch"), rows = get("catalogImportItems");
-  const page = get("catalogPages"), prev = get("catalogPrev"), next = get("catalogNext");
-  const add = get("catalogImportAdd"), replace = get("catalogImportReplace");
+  const prev = get("catalogPrev"), next = get("catalogNext");
+  const add = get("catalogImportAdd");
   const size = 40;
   let review;
 
   function drawPage() {
     const {matches, names, blocked} = review;
-    const number = page.selectedIndex < 0 ? 0 : page.selectedIndex;
+    const number = review.page;
+    get("catalogPageStatus").textContent = "Page " + (number+1) + " of " + Math.ceil(matches.length/size);
     const start = number * size;
     const fragment = document.createDocumentFragment();
     for (const id of matches.slice(start,start + size)) {
@@ -67,61 +81,58 @@ window.CatalogReview = (() => {
     // Searching narrows the view, never the import.
     const count = q || allowed.length !== ids.length ? " (" + allowed.length + ")" : "";
     add.textContent = search.hidden ? "Add to existing" : "Add all" + count;
-    replace.textContent = "Replace list" + count;
     const matches = review.matches = !q ? ids : ids.filter(id =>
       String(id).includes(q) || names.get(id)?.toLowerCase().includes(q));
-    const current = reset ? 0 : page.selectedIndex;
-    const options = [];
-    for (let i = 0; i < matches.length; i += size)
-      options.push(new Option((i+1) + "–" + Math.min(i+size,matches.length) + " / " + matches.length));
-    page.replaceChildren(...options);
-    page.selectedIndex = Math.max(0,Math.min(current,options.length-1));
+    review.page = reset ? 0 : Math.max(0, Math.min(review.page, Math.ceil(matches.length/size)-1));
     get("catalogPager").hidden = matches.length <= size;
     drawPage();
   }
-  prev.onclick = () => { page.selectedIndex--; drawPage(); };
-  next.onclick = () => { page.selectedIndex++; drawPage(); };
-  page.onchange = drawPage;
+  prev.onclick = () => { review.page--; drawPage(); };
+  next.onclick = () => { review.page++; drawPage(); };
   search.oninput = () => filter();
 
-  function apply(useReplacement) {
-    if (!review?.allowed.length) return;
-    const {target,allowed} = review;
-    const ids = useReplacement ? allowed : [...new Set([...target.selectedIds(), ...allowed])];
-    if (confirm.open) confirm.close();
+  function fail(message) {
     dialog.close();
-    target.replaceIds(ids);
+    actionError(message);
   }
-  replace.onclick = () => {
-    get("catalogReplaceTitle").textContent = "Replace " + review.target.label + "?";
-    get("catalogReplaceCounts").textContent = review.target.selectedIds().length + " selected now, " + review.allowed.length + " after replacement.";
-    confirm.showModal();
+  add.onclick = async () => {
+    const state = review;
+    if (!state?.allowed.length || add.disabled) return;
+    add.disabled = true;
+    const {target,allowed,snapshot} = state;
+    const current = await target.read().catch(() => null);
+    if (state !== review || !dialog.open) return;
+    if (!current || current.error || !current.snapshot?.ids?.length ||
+        current.snapshot.revision !== snapshot.revision) return fail("Failed to import");
+    dialog.close();
+    target.replaceIds([...new Set([...target.selectedIds(), ...allowed])]);
   };
-  add.onclick = () => apply(false);
-  get("catalogImportConfirm").onclick = () => apply(true);
-  confirm.querySelector("[data-close-replace]").onclick = () => confirm.close();
   dialog.querySelector("[data-close-import]").onclick = () => dialog.close();
   dialog.addEventListener("close", () => {
     if (!dialog.open) review = undefined;
   });
   function observe(revision) {
-    if (revision && review && "snapshot" in review && revision !== review.snapshot?.revision)
-      get("catalogImportNew").hidden = false;
+    if (dialog.open && review?.snapshot && revision !== review.snapshot.revision)
+      fail("Failed to import");
   }
   async function open(target) {
     if (dialog.open) return;
+    get("actionError").hidePopover();
     const state = review = {target,names:new Map(),ids:[],blocked:target.blocked || new Set(),allowed:[]};
     search.value = "";
     get("catalogImportTitle").textContent = target.title;
     get("catalogImportStatus").textContent = "Checking for an export…";
-    get("catalogImportNew").hidden = get("catalogImportWarnings").hidden = true;
-    search.hidden = add.hidden = replace.hidden = true;
+    add.disabled = false;
+    get("catalogImportWarnings").hidden = true;
+    search.hidden = add.hidden = true;
     rows.hidden = true;
     filter();
     dialog.showModal();
     get("catalogImportTitle").focus();
-    const result = await target.read();
+    const result = await target.read().catch(() => null);
     if (review !== state || !dialog.open) return;
+    if (!result || result.error) return fail("Failed to import");
+    if (!result.snapshot?.ids?.length) return fail("No items to import");
     const snapshot = state.snapshot = result?.snapshot;
     const ids = state.ids = [...new Set(snapshot?.ids || [])];
     const allowed = state.allowed = ids.filter(id => !state.blocked.has(id));
@@ -130,17 +141,12 @@ window.CatalogReview = (() => {
     warnings.textContent = [
       snapshot?.invalid ? snapshot.invalid + (snapshot.invalid === 1 ? " invalid ID skipped." : " invalid IDs skipped.") : "",
       conflicts ? conflicts + " skipped · already in " + target.other + "." : "",
-      result?.error ? "Last export failed." : ""
     ].filter(Boolean).join(" ");
     warnings.hidden = !warnings.textContent;
-    const time = snapshot?.saved_at ? " · " + new Date(snapshot.saved_at*1000).toLocaleString() : "";
-    get("catalogImportStatus").textContent = !result ? "Couldn’t check Catalog. Try again." :
-      !ids.length ? "Choose Export to Limdex in Catalog first." :
-      ids.length + (ids.length === 1 ? " item" : " items") + time;
-    if (!ids.length) return;
+    get("catalogImportStatus").textContent = ids.length + (ids.length === 1 ? " item" : " items");
     rows.hidden = false;
     search.hidden = ids.length <= 12;
-    add.hidden = replace.hidden = !allowed.length;
+    add.hidden = !allowed.length;
     filter();
     state.names = await target.namesFor(ids);
     if (review === state) filter(false);

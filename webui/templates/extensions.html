@@ -17,13 +17,27 @@
       </article>
       <article id="extension-credential-sync" tabindex="-1">
         <h4>Credential Sync</h4>
-        <p>Optional connection for Roblox and Rolimons in Trades.</p>
+        <p>Use your Roblox and Rolimons sign-ins from Chrome in Trades.</p>
+        <p data-sync-connection role="status">Checking connection&hellip;</p>
+        <p data-sync-latest hidden></p>
         <div class="extension-actions">
-          <a href="https://limdex.app/extensions#credential-sync" target="_blank" rel="noopener">Get extension</a>
+          <a data-sync-download href="https://limdex.app/extensions#credential-sync" target="_blank" rel="noopener noreferrer">Get extension</a>
+          <a href="https://limdex.app/docs-credential-sync#credential-sync-guide" target="_blank" rel="noopener noreferrer" aria-label="Watch guide for Credential Sync">Watch guide</a>
+          <a href="https://limdex.app/docs-credential-sync#credential-sync-repair" target="_blank" rel="noopener noreferrer">Repair installation</a>
+          <button class="btn btn-ghost" data-check-sync type="button">Check connection</button>
         </div>
       </article>
     </div>
   </details>
+</template>
+
+<template id="credentialSyncActions">
+  <div class="extension-actions sync-actions">
+    <button type="button" class="btn btn-ghost" data-sync-settings>Set up Credential Sync</button>
+    <a href="https://limdex.app/docs-credential-sync#credential-sync-guide" target="_blank" rel="noopener noreferrer" aria-label="Watch guide for Credential Sync">Watch guide</a>
+    <button type="button" class="btn btn-ghost" data-sync-dismiss hidden>Dismiss tip</button>
+    <small data-sync-tip hidden>Bring your Roblox and Rolimons sign-ins into Trades.</small>
+  </div>
 </template>
 
 <aside id="releaseNotes" class="release-notes" aria-labelledby="releaseTitle" data-auto="{{ 'true' if show_release_notes else 'false' }}" hidden>

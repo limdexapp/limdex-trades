@@ -11,6 +11,10 @@
   let openPreview;
   let timer;
   let refreshToken = 0;
+  let syncStatus;
+  let syncTimer;
+  let syncRefreshToken = 0;
+  const syncTipPreference = "limdex.credential-sync.tip";
 
   async function request(path, options) {
     const response = await fetch(path, options);
@@ -83,9 +87,60 @@
     }
   }
 
+  function displayCredentialSync(message) {
+    const card = get("extension-credential-sync");
+    const connection = card.querySelector("[data-sync-connection]");
+    const ready = syncStatus?.connection === "ready";
+    const statusText = message || ({
+      ready: "Ready. Manage sync in the Chrome extension.",
+      detected: "Detected. Run Repair installation and confirm the Trades folder.",
+      waiting: "Waiting for Chrome. Open Chrome and check that Credential Sync is enabled."
+    })[syncStatus?.connection] || "Could not check the connection. Try again.";
+    if (connection.textContent !== statusText) connection.textContent = statusText;
+
+    const latest = card.querySelector("[data-sync-latest]");
+    const times = Object.entries(syncStatus?.last_success ?? {}).map(([provider, time]) =>
+      (provider === "roblox" ? "Roblox" : "Rolimons") + " " + formatTime(time));
+    latest.hidden = !times.length;
+    latest.textContent = times.length ? "Last successful sync · " + times.join(" · ") : "";
+    card.querySelector("[data-sync-download]").textContent = ready || syncStatus?.connection === "detected" || times.length
+      ? "Check for updates" : "Get extension";
+
+    const actions = settings.querySelector(".sync-actions");
+    const button = actions.querySelector("[data-sync-settings]");
+    if ((ready || times.length) && !preference(syncTipPreference)) preference(syncTipPreference, "configured");
+    const showTip = !ready && !times.length && !preference(syncTipPreference);
+    button.textContent = ready ? "Manage sync" : "Set up Credential Sync";
+    button.toggleAttribute("data-first-use", showTip);
+    actions.querySelector("[data-sync-tip]").hidden = !showTip;
+    actions.querySelector("[data-sync-dismiss]").hidden = !showTip;
+  }
+
+  async function refreshCredentialSync(interactive = false) {
+    const token = ++syncRefreshToken;
+    if (interactive) displayCredentialSync("Checking connection…");
+    try {
+      const next = await request("/api/extensions/credentials", {signal: AbortSignal.timeout(5000)});
+      if (token !== syncRefreshToken) return;
+      syncStatus = next;
+      displayCredentialSync();
+    } catch {
+      if (token !== syncRefreshToken) return;
+      syncStatus = {last_success: syncStatus?.last_success};
+      displayCredentialSync("Could not check the connection. Try again.");
+    }
+  }
+
+  function open() {
+    syncStatus = undefined;
+    void refreshCredentialSync(true);
+    syncTimer = setInterval(refreshCredentialSync, 15000);
+  }
+
   function reveal(section) {
     const card = get(section.replace(/^extensions-/, "extension-"));
     if (!card) return;
+    reMaskSettings();
     card.closest("details").open = true;
     card.classList.add("extension-highlight");
     card.focus({preventScroll: true});
@@ -183,12 +238,16 @@
   function mount(body) {
     settings = body;
     body.append(get("extensionsTemplate").content.cloneNode(true));
-    const enable = document.createElement("button");
-    enable.type = "button";
-    enable.className = "btn btn-ghost";
-    enable.textContent = "Credential Sync settings";
-    enable.onclick = () => reveal("extensions-credential-sync");
-    body.querySelector('[data-path="credentials.roblox_cookie"]')?.closest("details").append(enable);
+    const credentials = body.querySelector('[data-path="credentials.roblox_cookie"]').closest("details");
+    credentials.append(get("credentialSyncActions").content.cloneNode(true));
+    const syncButton = credentials.querySelector("[data-sync-settings]");
+    syncButton.onclick = () => reveal("extensions-credential-sync");
+    credentials.querySelector("[data-sync-dismiss]").onclick = () => {
+      preference(syncTipPreference, "dismissed");
+      displayCredentialSync();
+      syncButton.focus();
+    };
+    body.querySelector("[data-check-sync]").onclick = () => refreshCredentialSync(true);
 
     for (const button of body.querySelectorAll("[data-catalog-import]")) {
       const picker = button.closest(".drop-picker");
@@ -210,6 +269,8 @@
 
   function close(keepDraft) {
     ++refreshToken;
+    ++syncRefreshToken;
+    clearInterval(syncTimer);
     if (diagnostics.open) diagnostics.close();
     if (confirmDialog.open) confirmDialog.close();
     if (importDialog.open) importDialog.close();
@@ -294,5 +355,5 @@
   notes.querySelector("[data-dismiss-release]").onclick = dismissNotes;
   if (notes.dataset.auto === "true") notes.hidden = false;
 
-  window.TradesExtensions = {mount, reveal, close, refresh, showNotes};
+  window.TradesExtensions = {mount, open, reveal, close, refresh, showNotes};
 })();

@@ -4,10 +4,8 @@
 #settingsOverlay .credential-group .row { min-width:0; gap:6px }
 #settingsOverlay .credential-group input { min-width:0; height:36px }
 #settingsOverlay .credential-group .setrow > :is(label,.setting-label) { flex:0 0 180px }
-#settingsOverlay .credential-group .secret-eye, #settingsOverlay .credential-group .clear-secret { border:0; color:var(--muted); padding:5px; background:transparent }
-#settingsOverlay .credential-group .clear-secret { min-width:44px; font-size:12px }
-#settingsOverlay .credential-group .clear-secret:hover { color:var(--fail) }
-#settingsOverlay .credential-group .clear-secret[aria-pressed="true"], #settingsOverlay .credential-group .secret-eye:is(:hover,[aria-pressed="true"]) { color:var(--accent) }
+#settingsOverlay .credential-group .secret-eye { border:0; color:var(--muted); padding:5px; background:transparent }
+#settingsOverlay .credential-group .secret-eye:is(:hover,[aria-pressed="true"]) { color:var(--accent) }
 #settingsOverlay .drop-picker:has([data-catalog-import]) { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; align-items:center }
 #settingsOverlay .drop-picker .drop-selected { grid-column:1/-1 }
 #settingsOverlay .drop-picker [data-catalog-import] { padding:0 12px; min-height:34px; color:var(--on-fill); font-weight:500 }

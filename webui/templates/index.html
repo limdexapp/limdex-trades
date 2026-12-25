@@ -3393,7 +3393,7 @@ let settingsBaseline, settingsLoading = false, settingsSaving = false;
 function settingsValues(){
   const fields = $("settingsBody").querySelectorAll("[data-path], .rngrow input");
   return JSON.stringify([...fields].map(el=>[
-    el.dataset.path, el.dataset.clear === "1",
+    el.dataset.path,
     el.dataset.kind === "items" ? el.selectedIds() : el.type === "checkbox" ? el.checked : el.value
   ]));
 }
@@ -3440,6 +3440,7 @@ function openSettings(section){
     SettingsItemPicker.mountAll($("settingsBody"), setGet);
     for(const field of $("settingsBody").querySelectorAll("[data-credential]")){
       field.addEventListener("focus",()=>{if(field.value===SETTINGS_SECRET_MASK)field.select();});
+      field.addEventListener("input",()=>{field.dataset.touched="1";});
     }
     for(const group of $("settingsBody").querySelectorAll("details")){
       group.addEventListener("toggle",()=>{
@@ -3574,22 +3575,9 @@ function editor(path, val){
     '<a class="guide-icon" href="https://limdex.app/docs-trade-bot#roblox-verification" target="_blank" rel="noopener noreferrer" aria-label="Roblox setup key guide" title="Get your Roblox authenticator setup key" onclick="reMaskSettings()"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.7 2.7 0 1 1 4.1 2.3c-1 .6-1.5 1-1.5 2.2M12 16.6v.1"/></svg></a>' : "";
   const fieldLabel = `<label for="${fid}">${label}</label>`;
   const labelArea = authenticatorHelp ? `<div class="setting-label">${fieldLabel}${authenticatorHelp}</div>` : fieldLabel;
-  const clear = secret ? `<button type="button" class="btn btn-ghost clear-secret" title="Clear saved ${label}" aria-pressed="false" aria-label="Clear saved ${label}" onclick="markSecretClear('${fid}',this)">Clear</button>` : "";
   const reveal = secret ? `<button type="button" class="btn btn-ghost secret-eye" aria-label="Show ${label}" aria-controls="${fid}" aria-pressed="false" onclick="toggleSettingsSecret('${fid}',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>` : "";
   const value = secret ? (val ? SETTINGS_SECRET_MASK : "") : String(val ?? "");
-  return `<div class="setrow">${labelArea}<div class="row" style="margin:0;flex:1"><input type="${type}" id="${fid}"${secret?' data-credential autocomplete="off" spellcheck="false"':""} data-path="${dp}" data-kind="scalar" data-wasnum="${!secret && typeof val==="number"?1:0}" data-wasnull="${!secret && val===null?1:0}" value="${esc(value)}">${reveal}${clear}</div></div>`;
-}
-function markSecretClear(id,button){
-  const field=$(id), clear=button.getAttribute("aria-pressed")!=="true";
-  button.setAttribute("aria-pressed",String(clear));
-  button.textContent=clear?"Undo clear":"Clear";
-  button.title=clear?"Undo clear":button.getAttribute("aria-label");
-  field.dataset.clear=clear?"1":"0";
-  field.disabled=clear;
-  const eye = field.parentElement.querySelector(".secret-eye");
-  if(settingsReveal?.field===field) reMaskSettings();
-  eye.disabled = clear;
-  $("settingsStatus").textContent=clear?"Save to remove this credential.":"";
+  return `<div class="setrow">${labelArea}<div class="row" style="margin:0;flex:1"><input type="${type}" id="${fid}"${secret?' data-credential autocomplete="off" spellcheck="false"':""} data-path="${dp}" data-kind="scalar" data-wasnum="${!secret && typeof val==="number"?1:0}" data-wasnull="${!secret && val===null?1:0}" value="${esc(value)}">${reveal}</div></div>`;
 }
 const SETTINGS_SECRET_MASK = "••••••••";
 let settingsReveal;
@@ -3698,7 +3686,7 @@ async function saveSettings(){
   document.querySelectorAll("#settingsBody [data-path]").forEach(el=>{
     if(!el.dataset.path) return;
     if(el.hasAttribute("data-credential") &&
-       (el.dataset.clear==="1" || !el.value.trim() || el.value===SETTINGS_SECRET_MASK)) return;
+       (!el.value.trim() || el.value===SETTINGS_SECRET_MASK)) return;
     let v;
     if(el.dataset.kind==="bool") v = el.checked;
     else if(el.dataset.kind==="items") v = el.selectedIds();
@@ -3744,7 +3732,7 @@ async function saveSettings(){
     const changes=settingsChanges(state.settingsCfg,root);
     const secrets=[...document.querySelectorAll('#settingsBody input[data-credential]')];
     const submittedSecrets = new Map(secrets.map(el=>[el, el.value]));
-    const clear=secrets.filter(el=>el.dataset.clear==="1").map(el=>el.dataset.path);
+    const clear=secrets.filter(el=>el.dataset.touched==="1" && !el.value.trim() && !!setGet(el.dataset.path)).map(el=>el.dataset.path);
     if(clear.length)changes.clear_secrets=clear;
     if(!Object.keys(changes).length){$("settingsStatus").textContent="No changes to save.";return;}
     const submitted = settingsValues();
@@ -3756,12 +3744,13 @@ async function saveSettings(){
       const hasNewEdits = settingsValues() !== submitted;
       for(const el of secrets){
         const [section,key]=el.dataset.path.split(".");
+        const unchanged = el.value===submittedSecrets.get(el);
         const masked=clear.includes(el.dataset.path) ? "" :
           (root[section][key]?.trim() ? SETTINGS_SECRET_MASK : state.settingsCfg[section][key] || "");
         if(settingsReveal?.field===el) reMaskSettings();
-        if(el.value===submittedSecrets.get(el))el.value=masked;
+        if(unchanged)el.value=masked;
         root[section][key]=masked;
-        if(clear.includes(el.dataset.path) && el.dataset.clear==="1")markSecretClear(el.id,el.parentElement.lastElementChild);
+        if(unchanged) delete el.dataset.touched;
       }
       $("settingsStatus").textContent="Saved.";
       state.settingsCfg=root;

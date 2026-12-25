@@ -12,6 +12,11 @@ window.SetupPrompt = (() => {
   function update(group, key, ready, setupLabel, activeLabel, returnTo) {
     const action = group.querySelector("button");
     const close = group.querySelector("[data-dismiss-setup]");
+    if (ready && !activeLabel) {
+      if (group.contains(document.activeElement)) returnTo.focus({preventScroll:true});
+      group.hidden = true;
+      return;
+    }
     group.hidden = !ready && dismissed(key);
     action.textContent = ready ? activeLabel : setupLabel;
     action.classList.toggle("btn-primary", !ready);

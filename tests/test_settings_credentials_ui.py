@@ -175,16 +175,13 @@ class CredentialSettingsTests(unittest.TestCase):
         p.keyboard.press("Escape")
         expect(p.locator("[data-sync-settings]")).to_be_visible()
 
-    def test_cancel_clear_and_close_keep_the_saved_placeholder_and_draft_masked(self):
+    def test_close_keeps_the_saved_placeholder_and_draft_masked(self):
         page = self.page
         requests = []
         page.on("request", lambda req: requests.append(req))
         saved = page.locator("#set_credentials_roblox_cookie")
         saved_eye = page.get_by_role("button", name="Show Roblox Cookie", exact=True)
-        clear = page.get_by_role("button", name="Clear saved Roblox Cookie", exact=True)
-        clear.click()
-        expect(saved_eye).to_be_disabled()
-        clear.click()
+        expect(page.get_by_role("button", name="Clear saved Roblox Cookie", exact=True)).to_have_count(0)
         expect(saved_eye).to_be_enabled()
         expect(saved).to_have_value("•" * 8)
         expect(saved).to_have_attribute("type", "password")
@@ -238,14 +235,6 @@ class CredentialSettingsTests(unittest.TestCase):
         expect(key).to_have_value("123456789")
         expect(roli).to_have_value("fictional-verification")
         expect(player_id).to_have_value("1234")
-        key_eye.click()
-        clear = page.get_by_role("button", name="Clear saved Roblox Cloud API Key", exact=True)
-        clear.click()
-        expect(key_eye).to_be_disabled()
-        expect(key).to_have_attribute("type", "password")
-        clear.click()
-        expect(key).to_have_value("123456789")
-
         page.get_by_role("button", name="Save changes", exact=True).click()
         expect(page.locator("#settingsStatus")).to_have_text("Saved.")
         self.assertEqual(self.saved_patches, [{
@@ -255,6 +244,41 @@ class CredentialSettingsTests(unittest.TestCase):
         }])
         expect(key).to_have_value("•" * 8)
         expect(roli).to_have_value("•" * 8)
+
+    def test_deleting_saved_field_clears_only_that_credential_on_save(self):
+        page = self.page
+        cookie = page.locator("#set_credentials_roblox_cookie")
+        cookie.fill("")
+        page.get_by_role("button", name="Save changes", exact=True).click()
+        expect(page.locator("#settingsStatus")).to_have_text("Saved.")
+        self.assertEqual(self.saved_patches, [{"clear_secrets": ["credentials.roblox_cookie"]}])
+        expect(cookie).to_have_value("")
+        expect(page.locator("#set_rolimons_roli_data")).to_have_value("•" * 8)
+
+    def test_blank_unsaved_field_does_not_clear_another_credential(self):
+        page = self.page
+        draft = page.locator("#set_credentials_roblox_cloud_api_key")
+        draft.fill("draft")
+        draft.fill("")
+        page.get_by_role("button", name="Save changes", exact=True).click()
+        expect(page.locator("#settingsStatus")).to_have_text("No changes to save.")
+        self.assertEqual(self.saved_patches, [])
+
+    def test_draft_after_clearing_during_save_is_preserved(self):
+        self.hold_save = True
+        page = self.page
+        cookie = page.locator("#set_credentials_roblox_cookie")
+        cookie.fill("")
+        with page.expect_request(lambda request: request.method == "POST" and request.url.endswith("/api/config")):
+            page.get_by_role("button", name="Save changes", exact=True).click()
+        cookie.fill("new-draft")
+        self.pending_save.fulfill(json={"ok": True})
+        expect(page.locator("#settingsStatus")).to_have_text("Saved.")
+        expect(cookie).to_have_value("new-draft")
+        page.get_by_role("button", name="Close", exact=True).click()
+        self.open_credentials()
+        expect(cookie).to_have_value("new-draft")
+        self.assertEqual(self.saved_patches, [{"clear_secrets": ["credentials.roblox_cookie"]}])
 
     def test_close_during_save_keeps_a_newer_draft(self):
         self.hold_save = True

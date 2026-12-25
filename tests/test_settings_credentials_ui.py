@@ -29,6 +29,7 @@ class CredentialSettingsTests(unittest.TestCase):
         self.page.route("**/api/config?full=1", lambda route: route.fulfill(json=self.config))
         self.page.route("**/api/config", self.save_config)
         self.page.route("**/api/extensions/credentials", lambda route: route.fulfill(json=self.sync_state))
+        self.page.clock.install()
         self.page.goto("http://startup.test/")
         self.page.get_by_role("button", name="Start fresh", exact=True).click()
         self.open_credentials()
@@ -144,23 +145,44 @@ class CredentialSettingsTests(unittest.TestCase):
         expect(card.get_by_role("link", name="Repair installation")).to_have_attribute(
             "href", "https://limdex.app/docs-credential-sync#credential-sync-repair")
 
-        check = card.get_by_role("button", name="Check connection")
+        expect(page.locator("#extensionsDialog").get_by_role("button", name="Check connection")).to_have_count(0)
         self.sync_state = {"connection": "detected", "last_success": {"roblox": 1797902400}}
-        check.click()
+        page.clock.fast_forward(15_001)
         expect(card.get_by_role("status")).to_contain_text("Detected")
         expect(action).to_have_text("Set up Credential Sync")
         self.sync_state["connection"] = "ready"
-        check.click()
+        page.clock.fast_forward(15_001)
         expect(card.get_by_role("status")).to_contain_text("Ready")
         expect(action).to_be_hidden()
         expect(draft).to_have_value("fixture-draft")
         self.sync_state["connection"] = "waiting"
-        check.click()
+        page.clock.fast_forward(15_001)
         expect(card.get_by_role("status")).to_contain_text("Waiting for Chrome")
         page.keyboard.press("Escape")
         expect(action).to_be_focused()
         expect(draft).to_have_value("fixture-draft")
         self.assertEqual(self.saved_patches, [])
+
+    def test_toolbar_refreshes_both_indicators_until_closed(self):
+        page = self.page
+        page.keyboard.press("Escape")
+        expect(page.locator("#settingsOverlay")).to_be_hidden()
+        catalog = {"connection": "waiting", "snapshot": None}
+        page.route("**/api/extensions/catalog", lambda route: route.fulfill(json=catalog))
+        page.locator("#extensionsShortcut").click()
+        for selector in ("[data-catalog-connection]", "[data-sync-connection]"):
+            expect(page.locator(selector)).to_have_text("Waiting for Chrome")
+        catalog["connection"] = self.sync_state["connection"] = "ready"
+        page.clock.fast_forward(15_001)
+        for selector in ("[data-catalog-connection]", "[data-sync-connection]"):
+            expect(page.locator(selector)).to_have_text("Ready")
+        page.keyboard.press("Escape")
+        expect(page.locator("#extensionsDialog")).to_be_hidden()
+        page.clock.fast_forward(100)
+        requests = []
+        page.on("request", lambda req: requests.append(req.url))
+        page.clock.fast_forward(30_001)
+        self.assertFalse(any("/api/extensions/" in url for url in requests))
 
     def test_dismiss_sync_setup_keeps_connections_available(self):
         p = self.page

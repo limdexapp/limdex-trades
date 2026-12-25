@@ -7,10 +7,9 @@
   const extensions = get("extensionsDialog");
   let settings;
   let status;
-  let catalogTimer;
+  let statusTimer;
   let refreshToken = 0;
   let syncStatus;
-  let syncTimer;
   let syncRefreshToken = 0;
 
   async function request(path, options) {
@@ -98,13 +97,30 @@
     }
   }
 
+  // The toolbar can open Extensions independently of Settings.
+  function statusPanelOpen() {
+    return extensions.open || get("settingsOverlay").classList.contains("open");
+  }
+
+  function startStatusUpdates() {
+    if (statusTimer !== undefined) return;
+    statusTimer = setInterval(() => {
+      if (!statusPanelOpen()) return stopStatusUpdates();
+      if (document.hidden) return;
+      if (!importDialog.open) void refresh();
+      void refreshCredentialSync();
+    }, 15000);
+  }
+
+  function stopStatusUpdates() {
+    clearInterval(statusTimer);
+    statusTimer = undefined;
+  }
+
   function open() {
-    clearInterval(catalogTimer);
-    clearInterval(syncTimer);
-    catalogTimer = setInterval(() => { if (!document.hidden && !importDialog.open) void refresh(); }, 15000);
+    startStatusUpdates();
     syncStatus = undefined;
     void refreshCredentialSync(true);
-    syncTimer = setInterval(refreshCredentialSync, 15000);
   }
 
   function expand(button, expanded) {
@@ -121,6 +137,7 @@
     if (!extensions.open) {
       for (const button of toggles) expand(button, false);
       extensions.showModal();
+      startStatusUpdates();
       extensions.scrollTop = 0;
       void refresh(true);
       void refreshCredentialSync(true);
@@ -140,8 +157,9 @@
     if (event.clientX < box.left || event.clientX > box.right ||
         event.clientY < box.top || event.clientY > box.bottom) extensions.close();
   });
-  extensions.querySelector("[data-check-sync]").onclick = () => refreshCredentialSync(true);
-  extensions.querySelector("[data-check-catalog]").onclick = () => refresh(true);
+  extensions.addEventListener("close", () => {
+    if (!statusPanelOpen()) stopStatusUpdates();
+  });
 
   function begin(picker) {
     const path = pathFor(picker);
@@ -184,8 +202,7 @@
   function close(keepDraft) {
     ++refreshToken;
     ++syncRefreshToken;
-    clearInterval(syncTimer);
-    clearInterval(catalogTimer);
+    if (!extensions.open) stopStatusUpdates();
     if (importDialog.open) importDialog.close();
     if (notes.closest("#settingsOverlay")) {
       notes.hidden = true;

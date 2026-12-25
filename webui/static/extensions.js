@@ -76,7 +76,7 @@
     const ready = syncStatus?.connection === "ready";
     const group = settings?.querySelector(".sync-actions");
     if (group && (!message || !syncStatus?.connection)) SetupPrompt.update(group, "trades-sync", ready,
-      "Set up Credential Sync", "Manage sync", group.closest("details").querySelector("summary"));
+      "Set up Credential Sync", null, group.closest("details").querySelector("summary"));
     showStatus("sync", syncStatus?.connection, message);
     card.querySelector("[data-sync-download]").textContent = ready || syncStatus?.connection === "detected"
       ? "Check for updates" : "Get extension";

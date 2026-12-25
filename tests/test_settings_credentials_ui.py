@@ -152,7 +152,7 @@ class CredentialSettingsTests(unittest.TestCase):
         self.sync_state["connection"] = "ready"
         check.click()
         expect(card.get_by_role("status")).to_contain_text("Ready")
-        expect(action).to_have_text("Manage sync")
+        expect(action).to_be_hidden()
         expect(draft).to_have_value("fixture-draft")
         self.sync_state["connection"] = "waiting"
         check.click()
@@ -171,9 +171,9 @@ class CredentialSettingsTests(unittest.TestCase):
         expect(p.locator(".sync-actions")).to_be_hidden()
         self.sync_state = {"connection":"ready","last_success":{}}
         p.evaluate("TradesExtensions.reveal('extensions-credential-sync')")
-        expect(p.locator("[data-sync-settings]")).to_have_text("Manage sync")
+        expect(p.locator("#extension-credential-sync [role=status]")).to_have_text("Ready")
         p.keyboard.press("Escape")
-        expect(p.locator("[data-sync-settings]")).to_be_visible()
+        expect(p.locator("[data-sync-settings]")).to_be_hidden()
 
     def test_close_keeps_the_saved_placeholder_and_draft_masked(self):
         page = self.page

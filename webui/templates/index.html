@@ -3571,7 +3571,7 @@ function editor(path, val){
   const secret = /cookie|secret|key|token|verification|webhook|roli_data/i.test(path);
   const type = secret ? "password" : "text";
   const authenticatorHelp = path === "credentials.opt_secret" ?
-    '<a class="guide-icon" href="https://limdex.app/docs-trade-bot#roblox-verification" target="_blank" rel="noopener" aria-label="Watch 2FA guide" title="Watch 2FA guide" onclick="reMaskSettings()"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/></svg></a>'  : "";
+    '<a class="guide-icon" href="https://limdex.app/docs-trade-bot#roblox-verification" target="_blank" rel="noopener noreferrer" aria-label="Roblox verification guide" title="Finish verification on Roblox" onclick="reMaskSettings()"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.7 2.7 0 1 1 4.1 2.3c-1 .6-1.5 1-1.5 2.2M12 16.6v.1"/></svg></a>' : "";
   const fieldLabel = `<label for="${fid}">${label}</label>`;
   const labelArea = authenticatorHelp ? `<div class="setting-label">${fieldLabel}${authenticatorHelp}</div>` : fieldLabel;
   const clear = secret ? `<button type="button" class="btn btn-ghost clear-secret" title="Clear saved ${label}" aria-pressed="false" aria-label="Clear saved ${label}" onclick="markSecretClear('${fid}',this)">Clear</button>` : "";

@@ -9,10 +9,13 @@ import sys
 
 root=Path(__file__).resolve().parents[1]
 (root/'build').mkdir(exist_ok=True)
+version_file=root/'build/version_info.txt'
+subprocess.run([sys.executable,str(root/'tools/version_info.py'),str(version_file)],cwd=root,check=True)
 args=[sys.executable,'-m','PyInstaller','--onedir','--windowed','--noconfirm','--clean',
       '--paths',str(root/'tools/frozen'),'--additional-hooks-dir',str(root/'tools/build_hooks'),
       '--name','UnifiedApp','--distpath','build/startup-dist','--workpath','build/startup-work',
-      '--specpath','build','--icon',str(root/'webui/static/ecosystem.ico')]
+      '--specpath','build','--icon',str(root/'webui/static/ecosystem.ico'),
+      '--version-file',str(version_file)]
 for resource in ('webui/templates;webui/templates','webui/static;webui/static',
                  'webui/robux_icon.png;webui','webui/projected_icon.png;webui'):
     source,destination=resource.split(';')

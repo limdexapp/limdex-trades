@@ -75,7 +75,7 @@ class TestHomePageRendering(unittest.TestCase):
                 bootstrap = json.loads(re.search(
                     r'<script id="startupConfig"[^>]*>(.*?)</script>',
                     response.get_data(as_text=True), re.S).group(1))
-                self.assertEqual(bootstrap["app"], {"theme": theme, "user_id": "7"})
+                self.assertEqual(bootstrap["app"], {"theme": theme, "user_id": "7", "quickstart_seen": False})
                 self.assertEqual(bootstrap["finders"], cfg["finders"])
                 self.assertNotIn("credentials", bootstrap)
                 self.assertNotIn(b"fixture-private-cookie", response.data)

@@ -47,8 +47,8 @@ class DropPickerTests(unittest.TestCase):
     def open(self):
         self.page.evaluate("openSettings()")
         self.settings = self.page.locator("#settingsOverlay")
-        self.first = self.settings.locator("details").filter(has_text="Rolimons Drop Detection")
-        self.second = self.settings.locator("details").filter(has_text="RoUtility Drop Detection")
+        self.first = self.settings.locator("details").filter(has_text="Rolimons drops")
+        self.second = self.settings.locator("details").filter(has_text="RoUtility drops")
         self.first.locator("summary").click()
 
     def test_add_remove_save_and_reopen(self):
@@ -327,8 +327,8 @@ class DropPickerTests(unittest.TestCase):
             include.evaluate("el=>el.replaceIds([101])")
             excluded.evaluate("el=>el.replaceIds([99])")
             excluded.locator("[data-catalog-import]").click()
-            expect(p.locator("#catalogImportTitle")).to_contain_text("Excluded items")
-            expect(p.locator("#catalogImportWarnings")).to_contain_text("Only include")
+            expect(p.locator("#catalogImportTitle")).to_contain_text("Skip items")
+            expect(p.locator("#catalogImportWarnings")).to_contain_text("Only items")
             expect(p.locator("#catalogImportItems li")).to_have_count(40)
             for _ in range(12):
                 p.locator("#catalogNext").click()

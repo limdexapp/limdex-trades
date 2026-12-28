@@ -108,6 +108,7 @@
     }catch(e){preserve=true;toast('Could not restore the last workspace. Your saved copy has been kept.');}
     finally{
       document.documentElement.removeAttribute('data-booting');ready=true;last=JSON.stringify(snapshot());
+      window.QuickStart?.maybeAutoOpen(cfg);
       if(state.userId)void inventory();
       else{
         renderCards();renderInv();

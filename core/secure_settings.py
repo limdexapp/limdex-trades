@@ -218,19 +218,24 @@ def write(path, data, *, session=False):
                 previous = json.load(source)
             if isinstance(previous, dict) and _ENVELOPE in previous:
                 _unseal(previous[_ENVELOPE], session)
-        temp = tempfile.NamedTemporaryFile(dir=Path(path).parent, delete=False, suffix=".tmp")
-        try:
-            with temp:
-                temp.write(payload)
-                temp.flush()
-                os.fsync(temp.fileno())
-            for attempt in range(5):
-                try:
-                    os.replace(temp.name, path)
-                    break
-                except PermissionError:
-                    if attempt == 4:
-                        raise
-                    time.sleep(0.1)
-        finally:
-            Path(temp.name).unlink(missing_ok=True)
+        atomic_replace(path, payload)
+
+
+def atomic_replace(path, payload):
+    """Replace prepared bytes. The caller owns validation and the file lock."""
+    temp = tempfile.NamedTemporaryFile(dir=Path(path).parent, delete=False, suffix=".tmp")
+    try:
+        with temp:
+            temp.write(payload)
+            temp.flush()
+            os.fsync(temp.fileno())
+        for attempt in range(5):
+            try:
+                os.replace(temp.name, path)
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.1)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)

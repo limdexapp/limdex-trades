@@ -539,6 +539,8 @@ def _validate_settings_patch(body):
                     "drop_detection", "routility_drop_detection", "pricing"):
         if section in body and not isinstance(body[section], dict):
             raise ValueError(f"{section} must be an object")
+    if "quickstart_seen" in body.get("app", {}) and type(body["app"]["quickstart_seen"]) is not bool:
+        raise ValueError("quickstart_seen must be a boolean")
     for mode in ("upgrade", "combo"):
         finder = body.get("finders", {}).get(mode, {})
         if not isinstance(finder, dict):
@@ -720,7 +722,7 @@ def create_app(*, warm_context=False, prior_install=None):
         if theme not in ("light", "dark"):
             theme = "dark"
         startup_config = {key: cfg[key] for key in ('pricing', 'finders', 'filters', 'trading_limits') if key in cfg}
-        startup_config['app'] = {key: cfg.get('app', {}).get(key) for key in ('theme', 'user_id')}
+        startup_config['app'] = {key: cfg.get('app', {}).get(key) for key in ('theme', 'user_id', 'quickstart_seen')}
         if prior_install is False:
             try:
                 release_marker().touch(exist_ok=True)

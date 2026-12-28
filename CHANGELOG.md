@@ -1,5 +1,10 @@
 # Limdex Trades releases
 
+## 0.2.5
+
+- Shorten Settings labels for clarity and add a skippable 3-step Quick Start walkthrough for new installs.
+- Refresh Extensions connection indicators automatically, simplify Credentials controls, and remove the legacy bundled extension folder.
+
 ## 0.2.4
 
 - Review Catalog exports in the Upgrade and Downgrade Only include lists before saving. Each list stays separate.

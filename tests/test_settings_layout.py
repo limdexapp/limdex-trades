@@ -20,7 +20,7 @@ class SettingsLayoutTest(unittest.TestCase):
         result=subprocess.run([NODE,"-e",script],cwd=ROOT,capture_output=True,text=True,timeout=30)
         self.assertEqual(result.returncode,0,result.stderr)
         result=json.loads(result.stdout)
-        self.assertEqual([title for title,_ in result["out"]],["Credentials","Discord","Rolimons Drop Detection","RoUtility Drop Detection","Pricing","Downgrade","Upgrade","Sender"])
+        self.assertEqual([title for title,_ in result["out"]],["Credentials","Discord","Rolimons drops","RoUtility drops","Pricing","Downgrade","Upgrade","Sender"])
         original=[path for _,paths in groups for path in paths]
         regrouped=[path for _,sections in result["out"] for _,paths in sections for path in paths]
         self.assertCountEqual(original,regrouped)
@@ -51,8 +51,8 @@ class SettingsLayoutTest(unittest.TestCase):
                     "Only Upgrade To These Item IDs", "Start Delay (Minutes, or Auto)",
                     "Delay Between Trade Types (s)", "Delay Between Users (s)"):
             self.assertNotIn(old,template)
-        for new in ("Excluded items", "Max Item Value", "Only include",
-                    "Start Delay (Minutes/Auto)", "Trade Types Delay (s)", "User Delay (s)"):
+        for new in ("Skip items", "Max value", "Only items",
+                    "Start delay (min/Auto)", "Type delay (s)", "User delay (s)"):
             self.assertIn(new,template)
         self.assertIn("toggleSettingsSecret",template)
         self.assertIn('"app.user_id","credentials.roblox_cookie"',template)

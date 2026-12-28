@@ -8,16 +8,16 @@ function mountRecipientMetrics(sender, filters) {
     <div class="metric-options">
       <label class="metric-toggle">
         <input type="checkbox" data-path="filters.include_unknown_recipients" data-kind="bool">
-        Allow missing data
+        Allow unknown
       </label>
-      <button type="button" class="metric-help" aria-label="Recipient filter help" aria-expanded="false" aria-controls="metricGuide">?</button>
+      <button type="button" class="metric-help" aria-label="Filter help" aria-expanded="false" aria-controls="metricGuide">?</button>
     </div>
     <div id="metricGuide" hidden>
-      <p>Prepare checks Rolimon’s value and total trade ads automatically. Results are cached for 30 minutes.</p>
-      <p>Limits are inclusive. Blank means no limit. Allow missing data skips unknown fields while checking known values.</p>
+      <p>Prepare checks Rolimon’s value and trade ads (cached 30m).</p>
+      <p>Limits include the exact number. Blank means no limit. Allow unknown skips missing values.</p>
     </div>`;
   const grid = panel.querySelector(".metric-grid");
-  for (const [key, name] of [["inventory_value", "inventory value"], ["trade_ads", "trade ads"]]) {
+  for (const [key, name] of [["inventory_value", "value"], ["trade_ads", "ads"]]) {
     for (const side of ["min", "max"]) {
       const field = side + "_" + key;
       const label = document.createElement("label");

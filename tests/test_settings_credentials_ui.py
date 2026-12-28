@@ -51,8 +51,8 @@ class CredentialSettingsTests(unittest.TestCase):
         page = self.page
         requests = []
         page.on("request", lambda req: requests.append(req))
-        for field, label in (("set_credentials_roblox_cookie", "Roblox Cookie"),
-                             ("set_rolimons_roli_data", "Rolimons _RoliData")):
+        for field, label in (("set_credentials_roblox_cookie", "Roblox cookie"),
+                             ("set_rolimons_roli_data", "RoliData")):
             eye = page.get_by_role("button", name="Show " + label, exact=True)
             eye.click()
             expect(eye).to_have_attribute("aria-pressed", "false")
@@ -73,8 +73,8 @@ class CredentialSettingsTests(unittest.TestCase):
           }}};
         }""")
         page.clock.install()
-        roblox = page.get_by_role("button", name="Show Roblox Cookie", exact=True)
-        rolimons = page.get_by_role("button", name="Show Rolimons _RoliData", exact=True)
+        roblox = page.get_by_role("button", name="Show Roblox cookie", exact=True)
+        rolimons = page.get_by_role("button", name="Show RoliData", exact=True)
         visible = page.locator("[data-saved-credential]")
         roblox.press("Space")
         expect(roblox).to_have_attribute("aria-pressed", "true")
@@ -118,7 +118,7 @@ class CredentialSettingsTests(unittest.TestCase):
         }""")
         draft = page.locator("#set_credentials_roblox_cloud_api_key")
         draft.fill("fixture-unsaved")
-        eye = page.get_by_role("button", name="Show Roblox Cookie", exact=True)
+        eye = page.get_by_role("button", name="Show Roblox cookie", exact=True)
         eye.click()
         page.wait_for_function("window.finishReveal !== undefined")
         page.keyboard.press("Escape")
@@ -142,14 +142,14 @@ class CredentialSettingsTests(unittest.TestCase):
         expect(card.get_by_role("status")).to_contain_text("Waiting for Chrome")
         expect(card.locator("[data-sync-latest]")).to_be_hidden()
         expect(card.get_by_role("link", name="Watch guide for Credential Sync")).to_have_count(0)
-        expect(card.get_by_role("link", name="Repair installation")).to_have_attribute(
+        expect(card.get_by_role("link", name="Repair")).to_have_attribute(
             "href", "https://limdex.app/docs-credential-sync#credential-sync-repair")
 
         expect(page.locator("#extensionsDialog").get_by_role("button", name="Check connection")).to_have_count(0)
         self.sync_state = {"connection": "detected", "last_success": {"roblox": 1797902400}}
         page.clock.fast_forward(15_001)
         expect(card.get_by_role("status")).to_contain_text("Detected")
-        expect(action).to_have_text("Set up Credential Sync")
+        expect(action).to_have_text("Set up sync")
         self.sync_state["connection"] = "ready"
         page.clock.fast_forward(15_001)
         expect(card.get_by_role("status")).to_contain_text("Ready")
@@ -202,14 +202,14 @@ class CredentialSettingsTests(unittest.TestCase):
         requests = []
         page.on("request", lambda req: requests.append(req))
         saved = page.locator("#set_credentials_roblox_cookie")
-        saved_eye = page.get_by_role("button", name="Show Roblox Cookie", exact=True)
-        expect(page.get_by_role("button", name="Clear saved Roblox Cookie", exact=True)).to_have_count(0)
+        saved_eye = page.get_by_role("button", name="Show Roblox cookie", exact=True)
+        expect(page.get_by_role("button", name="Clear saved Roblox cookie", exact=True)).to_have_count(0)
         expect(saved_eye).to_be_enabled()
         expect(saved).to_have_value("•" * 8)
         expect(saved).to_have_attribute("type", "password")
 
         key = page.locator("#set_credentials_roblox_cloud_api_key")
-        eye = page.get_by_role("button", name="Show Roblox Cloud API Key", exact=True)
+        eye = page.get_by_role("button", name="Show Cloud API key", exact=True)
         draft = "fixture-trades-unsaved-private"
         key.fill(draft)
         eye.click()
@@ -228,9 +228,9 @@ class CredentialSettingsTests(unittest.TestCase):
         page = self.page
         page.clock.install()
         key = page.locator("#set_credentials_roblox_cloud_api_key")
-        key_eye = page.get_by_role("button", name="Show Roblox Cloud API Key", exact=True)
+        key_eye = page.get_by_role("button", name="Show Cloud API key", exact=True)
         roli = page.locator("#set_rolimons_roli_verification")
-        roli_eye = page.get_by_role("button", name="Show Rolimons _RoliVerification", exact=True)
+        roli_eye = page.get_by_role("button", name="Show RoliVerification", exact=True)
         player_id = page.locator("#set_app_user_id")
         key.fill("123456789")
         roli.fill("fictional-verification")

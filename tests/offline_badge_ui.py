@@ -34,7 +34,7 @@ def index():
 @app.get("/api/config")
 def config():
     cfg=deepcopy(_DEFAULTS)
-    cfg["app"].update(user_id="77",theme="dark")
+    cfg["app"].update(user_id="77",theme="dark",quickstart_seen=True)
     cfg["pricing"]["robux_conversion"]["enabled"]=False
     return jsonify(cfg)
 

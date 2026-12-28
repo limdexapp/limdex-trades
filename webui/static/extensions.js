@@ -75,7 +75,7 @@
     const ready = syncStatus?.connection === "ready";
     const group = settings?.querySelector(".sync-actions");
     if (group && (!message || !syncStatus?.connection)) SetupPrompt.update(group, "trades-sync", ready,
-      "Set up Credential Sync", null, group.closest("details").querySelector("summary"));
+      "Set up sync", null, group.closest("details").querySelector("summary"));
     showStatus("sync", syncStatus?.connection, message);
     card.querySelector("[data-sync-download]").textContent = ready || syncStatus?.connection === "detected"
       ? "Check for updates" : "Get extension";
@@ -165,14 +165,14 @@
     const path = pathFor(picker);
     const mode = path.includes(".upgrade.") ? "Upgrade" : "Downgrade";
     const blacklist = path.endsWith(".blacklisted_ids");
-    const label = blacklist ? "Excluded items" : "Only include";
+    const label = blacklist ? "Skip items" : "Only items";
     const otherPath = path.replace(/(blacklisted|whitelisted)_ids$/, blacklist ? "whitelisted_ids" : "blacklisted_ids");
     const opposite = settings.querySelector('[data-path="' + otherPath + '"]');
     clearInterval(previewTimer);
     previewTimer = setInterval(refresh, 3500);
     CatalogReview.open({
       title: mode + " \u00b7 " + label, label,
-      other: blacklist ? "Only include" : "Excluded items",
+      other: blacklist ? "Only items" : "Skip items",
       blocked: new Set(opposite.selectedIds()),
       read: refresh, selectedIds: picker.selectedIds, namesFor: picker.namesFor,
       replaceIds(ids) {

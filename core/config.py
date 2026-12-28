@@ -116,7 +116,7 @@ _DEFAULTS = {
         },
     },
     "discord": {"webhook_url": "", "bot_token": "", "channel_id": ""},
-    "app": {"user_id": None},
+    "app": {"user_id": None, "quickstart_seen": False},
 }
 
 
@@ -342,7 +342,11 @@ def _upgrade_loaded(cfg):
         # old install: finder-level block becomes the shared root default
         base = json.loads(json.dumps(_DEFAULTS))
         base["drop_detection"] = _deep_merge(_DEFAULTS["drop_detection"], legacy)
+    has_quickstart = isinstance(cfg.get("app"), dict) and "quickstart_seen" in cfg["app"]
     upgraded = _deep_merge(base, cfg)
+    if not has_quickstart:
+        upgraded["app"] = dict(upgraded["app"])
+        upgraded["app"]["quickstart_seen"] = True
     upgraded["finders"] = dict(upgraded["finders"])
     for mode in ("upgrade", "combo"):
         finder = dict(upgraded["finders"][mode])

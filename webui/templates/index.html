@@ -875,6 +875,7 @@ tr.row-excluded td { opacity:.4; }
   <div class="modal" role="dialog" aria-modal="true" aria-label="Settings">
     <div class="modal-top"><h3>Settings</h3>
       <button id="updateCheck" type="button" hidden aria-haspopup="dialog" aria-controls="updateDialog">Check for updates</button>
+      <button class="btn btn-ghost" type="button" id="quickStartBtn" onclick="closeSettings();QuickStart.open(0, {focus: true})">Quick Start</button>
       <button class="btn btn-ghost" type="button" data-open-release onclick="TradesExtensions.showNotes()">What's New</button>
     </div>
 
@@ -996,6 +997,22 @@ tr.row-excluded td { opacity:.4; }
     </div>
   </div>
 </div>
+
+<aside id="quickStart" class="quick-start" role="dialog" aria-modal="false" aria-labelledby="quickStartTitle" hidden>
+  <div class="desktop-heading">
+    <span id="quickStartStep" class="quick-start-step">Step 1 of 3</span>
+    <button type="button" class="desktop-close" id="quickStartClose" aria-label="Close Quick Start"></button>
+  </div>
+  <h2 id="quickStartTitle" tabindex="-1"></h2>
+  <p id="quickStartBody"></p>
+  <div class="quick-start-actions">
+    <button type="button" class="btn btn-ghost" id="quickStartSkip">Skip</button>
+    <div class="quick-start-nav">
+      <button type="button" class="btn btn-ghost" id="quickStartBack">Back</button>
+      <button type="button" class="btn btn-primary" id="quickStartNext">Next</button>
+    </div>
+  </div>
+</aside>
 
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="{{ url_for('static', filename='discord-notifications.js') }}"></script>
@@ -3322,8 +3339,8 @@ async function clearUpgrades(){
 const SET_GROUPS = [
   ["Credentials", ["app.user_id","credentials.roblox_cookie","credentials.opt_secret","credentials.roblox_cloud_api_key","rolimons.roli_data","rolimons.roli_verification"]],
   ["Discord", ["discord.bot_token", "discord.channel_id"]],
-  ["Rolimons Drop Detection", ["drop_detection.enabled","drop_detection.max_value_threshold","drop_detection.drop_whitelist","drop_detection.price_ranges"]],
-  ["RoUtility Drop Detection", ["routility_drop_detection.enabled","routility_drop_detection.max_value_threshold","routility_drop_detection.drop_whitelist","routility_drop_detection.price_ranges"]],
+  ["Rolimons drops", ["drop_detection.enabled","drop_detection.max_value_threshold","drop_detection.drop_whitelist","drop_detection.price_ranges"]],
+  ["RoUtility drops", ["routility_drop_detection.enabled","routility_drop_detection.max_value_threshold","routility_drop_detection.drop_whitelist","routility_drop_detection.price_ranges"]],
   ["Pricing", ["pricing.robux_conversion.enabled","pricing.robux_conversion.usd_per_1000","pricing.basis_inputs.routility_usd.usd_options"]],
   ["Downgrade", ["finders.combo.max_item_value","finders.combo.blacklisted_ids","finders.combo.whitelisted_ids","finders.combo.exclude_bundles","finders.combo.include_unassigned_demand"]],
   ["Upgrade", ["finders.upgrade.robux_tolerance_pct","finders.upgrade.upgrade_targets","finders.upgrade.max_target_value","finders.upgrade.max_item_percentage","finders.upgrade.blacklisted_ids","finders.upgrade.whitelisted_ids","finders.upgrade.include_unassigned_demand","finders.upgrade.exclude_bundles","finders.upgrade.prioritize_rap_over_demand"]],
@@ -3331,50 +3348,50 @@ const SET_GROUPS = [
 ];
 const SET_LABELS = {
   "app.user_id":"Roblox ID",
-  "credentials.roblox_cookie":"Roblox Cookie",
-  "credentials.opt_secret":"2FA setup key",
-  "credentials.roblox_cloud_api_key":"Roblox Cloud API Key",
-  "rolimons.roli_data":"Rolimons _RoliData",
-  "rolimons.roli_verification":"Rolimons _RoliVerification",
+  "credentials.roblox_cookie":"Roblox cookie",
+  "credentials.opt_secret":"2FA key",
+  "credentials.roblox_cloud_api_key":"Cloud API key",
+  "rolimons.roli_data":"RoliData",
+  "rolimons.roli_verification":"RoliVerification",
   "discord.bot_token":"Bot token","discord.channel_id":"Channel ID",
   "drop_detection.enabled":"Enabled",
-  "drop_detection.drop_whitelist":"Exclusions",
-  "drop_detection.max_value_threshold":"Max Item Value",
-  "drop_detection.price_ranges":"Value range tolerance",
+  "drop_detection.drop_whitelist":"Skip items",
+  "drop_detection.max_value_threshold":"Max value",
+  "drop_detection.price_ranges":"Range buffer",
   "routility_drop_detection.enabled":"Enabled",
-  "routility_drop_detection.drop_whitelist":"Exclusions",
-  "routility_drop_detection.max_value_threshold":"Max Item Value",
-  "routility_drop_detection.price_ranges":"Value range tolerance",
-  "pricing.display_value_basis":"Displayed Value Source",
-  "pricing.robux_conversion.enabled":"Convert Robux to USD",
-  "pricing.robux_conversion.usd_per_1000":"USD per 1,000 Robux",
-  "finders.combo.blacklisted_ids":"Excluded items",
-  "finders.combo.whitelisted_ids":"Only include",
-  "finders.combo.max_item_value":"Max Item Value",
-  "finders.combo.exclude_bundles":"Exclude Bundles",
-  "finders.combo.include_unassigned_demand":"Include RAP Items",
-  "finders.upgrade.robux_tolerance_pct":"Robux Tolerance %",
-  "finders.upgrade.upgrade_targets":"Upgrade Targets (% Windows)",
-  "finders.upgrade.upgrade_targets.3_items":"3 Item OP Range",
-  "finders.upgrade.upgrade_targets.4_items":"4 Item OP Range",
-  "finders.upgrade.blacklisted_ids":"Excluded items",
-  "finders.upgrade.whitelisted_ids":"Only include",
-  "finders.upgrade.include_unassigned_demand":"Include RAP Items",
-  "finders.upgrade.exclude_bundles":"Exclude Bundles",
-  "finders.upgrade.max_target_value":"Max Target Value",
-  "finders.upgrade.prioritize_rap_over_demand":"Prioritize RAP Over Demand",
-  "finders.upgrade.max_item_percentage":"Max Single Item % of Trade",
-  "trading_limits.only_one_trade_per_tradegroup":"One Trade Per Group",
-  "delays.start_time_delay_minutes":"Start Delay (Minutes/Auto)",
-  "delays.between_trade_types_seconds":"Trade Types Delay (s)",
-  "delays.between_users_seconds":"User Delay (s)",
-  "usd_options":"USD Eligibility",
-  "include_valued":"Include valued items",
-  "include_unvalued":"Include unvalued items",
-  "delays.disable_startup_warnings":"Disable Startup Warnings",
-  "filters.owned_since_min_days":"Owned at Least (Days)",
-  "filters.owned_since_max_days":"Owned at Most (Days)",
-  "filters.last_online_max_days":"Last Online Within (Days)"
+  "routility_drop_detection.drop_whitelist":"Skip items",
+  "routility_drop_detection.max_value_threshold":"Max value",
+  "routility_drop_detection.price_ranges":"Range buffer",
+  "pricing.display_value_basis":"Value source",
+  "pricing.robux_conversion.enabled":"Robux to USD",
+  "pricing.robux_conversion.usd_per_1000":"USD per 1k Robux",
+  "finders.combo.blacklisted_ids":"Skip items",
+  "finders.combo.whitelisted_ids":"Only items",
+  "finders.combo.max_item_value":"Max value",
+  "finders.combo.exclude_bundles":"Skip bundles",
+  "finders.combo.include_unassigned_demand":"Include RAP",
+  "finders.upgrade.robux_tolerance_pct":"Robux buffer %",
+  "finders.upgrade.upgrade_targets":"OP ranges",
+  "finders.upgrade.upgrade_targets.3_items":"3-item OP %",
+  "finders.upgrade.upgrade_targets.4_items":"4-item OP %",
+  "finders.upgrade.blacklisted_ids":"Skip items",
+  "finders.upgrade.whitelisted_ids":"Only items",
+  "finders.upgrade.include_unassigned_demand":"Include RAP",
+  "finders.upgrade.exclude_bundles":"Skip bundles",
+  "finders.upgrade.max_target_value":"Max target",
+  "finders.upgrade.prioritize_rap_over_demand":"Favor RAP over demand",
+  "finders.upgrade.max_item_percentage":"Max item %",
+  "trading_limits.only_one_trade_per_tradegroup":"1 trade per group",
+  "delays.start_time_delay_minutes":"Start delay (min/Auto)",
+  "delays.between_trade_types_seconds":"Type delay (s)",
+  "delays.between_users_seconds":"User delay (s)",
+  "usd_options":"USD items",
+  "include_valued":"Valued items",
+  "include_unvalued":"Unvalued items",
+  "delays.disable_startup_warnings":"Skip startup warnings",
+  "filters.owned_since_min_days":"Min owned (days)",
+  "filters.owned_since_max_days":"Max owned (days)",
+  "filters.last_online_max_days":"Last online (days)"
 };
 function setGet(path){
   return path.split(".").reduce((o,k)=>(o==null?undefined:o[k]), state.settingsCfg);
@@ -3385,8 +3402,8 @@ function addRangeRow(owner="drop_detection"){
   host.insertAdjacentHTML("beforeend", rangeRow("", "", owner));
 }
 function rangeRow(range, buf, owner="drop_detection"){
-  return `<div class="setrow rngrow" data-owner="${owner}"><input type="text" data-kind="range" aria-label="Value range" value="${esc(range)}">
-    <input class="rbuf" type="text" data-kind="buffer" aria-label="Tolerance" inputmode="numeric" value="${esc(buf)}">
+  return `<div class="setrow rngrow" data-owner="${owner}"><input type="text" data-kind="range" aria-label="Range" value="${esc(range)}">
+    <input class="rbuf" type="text" data-kind="buffer" aria-label="Buffer" inputmode="numeric" value="${esc(buf)}">
     <button class="btn btn-ghost" aria-label="Remove drop detection range" onclick="this.closest('.rngrow').remove()"><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>`;
 }
 let settingsBaseline, settingsLoading = false, settingsSaving = false;
@@ -3429,7 +3446,7 @@ function openSettings(section){
             const m = k.split("-"); return {lo:Number(m[0]), hi:Number(m[1]), buf:v};
           }).sort((a,b)=>a.lo-b.lo)
             .map(r=>rangeRow(`${r.lo}-${r.hi}`, String(r.buf),owner)).join("");
-          return `<div class="drop-ranges"><div class="drop-head"><span>Value range</span><span>Tolerance</span></div>
+          return `<div class="drop-ranges"><div class="drop-head"><span>Range</span><span>Buffer</span></div>
             <div id="rangeRows-${owner}">${rows}</div></div>
             <div class="drop-add"><button class="btn btn-ghost" onclick="addRangeRow('${owner}')">+ Add range</button></div>`;
         }
@@ -3801,6 +3818,7 @@ new ResizeObserver(()=>fitItemNames()).observe(document.documentElement);
 {% include "catalog-review.html" %}
 <script src="/static/catalog-review.js"></script>
 <script src="{{ url_for('static', filename='extensions.js') }}"></script>
+<script src="{{ url_for('static', filename='quickstart.js') }}"></script>
 <script src="{{ url_for('static', filename='startup.js') }}"></script>
 </body>
 </html>

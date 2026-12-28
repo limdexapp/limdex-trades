@@ -21,7 +21,7 @@ window.DiscordNotifications = (() => {
     if(!group || group.querySelector(".discord-connect")) return;
     group.classList.add("discord-settings");
     const legacy = element("details", "discord-legacy");
-    legacy.append(element("summary", "", "Advanced bot settings"), ...Array.from(group.children).slice(1));
+    legacy.append(element("summary", "", "Bot settings"), ...Array.from(group.children).slice(1));
     legacy.hidden = true;
     const panel = element("div", "discord-connect");
     const body = element("div", "discord-controls");
@@ -89,7 +89,7 @@ window.DiscordNotifications = (() => {
     function channelRow(state){
       const row = element("div", "discord-row");
       const select = element("select", "discord-meta discord-channel");
-      select.setAttribute("aria-label", "Trades alert channel");
+      select.setAttribute("aria-label", "Alert channel");
       select.dataset.feature = "trades";
       const channels = state.destinations;
       const label = channel=>channels.some(other=>other.id!==channel.id && other.label===channel.label)
@@ -110,7 +110,7 @@ window.DiscordNotifications = (() => {
         // Keep an existing pin visible even when the shared default later moves onto it.
         if(item!==shared || pinned===item.id) select.add(new Option(label(item), item.id));
       }
-      if(state.available) select.add(new Option("Connect another channel…", "connect"));
+      if(state.available) select.add(new Option("Add channel…", "connect"));
       select.value = channel ? (pinned ?? "") : "off";
       select.title = select.selectedOptions[0].text;
       select.addEventListener("change", ()=>{
@@ -120,13 +120,13 @@ window.DiscordNotifications = (() => {
       row.append(select);
       if(!channel) return row;
 
-      const test = button("Send test alert", ()=>save("test", {id:channel.id}));
+      const test = button("Test alert", ()=>save("test", {id:channel.id}));
       const manage = button("Manage", ()=>{
         const input = element("input");
         input.type = "text";
         input.value = channel.label;
         input.maxLength = 48;
-        input.setAttribute("aria-label", "Local channel label");
+        input.setAttribute("aria-label", "Channel name");
         const restore = ()=>{ row.replaceChildren(select, test, manage); manage.focus(); };
         const rename = ()=>save("label", {id:channel.id, label:input.value.trim()});
         const remove = button("Disconnect", ()=>{
@@ -138,7 +138,7 @@ window.DiscordNotifications = (() => {
           if(event.key==="Enter" && !event.isComposing){ event.preventDefault(); rename(); }
           if(event.key==="Escape"){ event.stopPropagation(); restore(); }
         });
-        row.replaceChildren(input, button("Save label", rename, "btn-primary"), button("Cancel", restore), remove);
+        row.replaceChildren(input, button("Save", rename, "btn-primary"), button("Cancel", restore), remove);
         input.select();
       }, "btn-ghost");
       row.append(test, manage);
@@ -151,7 +151,7 @@ window.DiscordNotifications = (() => {
       // Keep saved values available to clear without inviting new setup.
       const migrated = state.configured || connected;
       legacy.hidden = migrated && !Array.from(legacy.querySelectorAll("input")).some(el=>el.value);
-      legacy.querySelector("summary").textContent = migrated ? "Saved bot settings (inactive)" : "Advanced bot settings";
+      legacy.querySelector("summary").textContent = migrated ? "Old bot settings" : "Bot settings";
       if(connected && !state.pending){
         body.replaceChildren(channelRow(state));
         return;

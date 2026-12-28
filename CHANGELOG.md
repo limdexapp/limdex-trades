@@ -2,8 +2,7 @@
 
 ## 0.2.5
 
-- Shorten Settings labels for clarity and add a skippable 3-step Quick Start walkthrough for new installs.
-- Refresh Extensions connection indicators automatically, simplify Credentials controls, and remove the legacy bundled extension folder.
+- Shorten Settings labels for clarity and add a skippable 3-step Quick Start walkthrough for new installs. Refresh Extensions connection indicators automatically, simplify Credentials controls, and remove the legacy bundled extension folder.
 
 ## 0.2.4
 

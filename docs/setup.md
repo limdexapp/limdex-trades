@@ -63,11 +63,7 @@ git clone https://github.com/limdexapp/limdex-trades.git "Trade Bot Ecosystem"
 git clone https://github.com/limdexapp/limdex-catalog.git "Rolimons Extension"
 ```
 
-The optional Catalog host stages exports for Market only. Use the GitHub companion for staging. Adurite requires 18+. The Trade
-Bot's credential-sync extension is a separate optional extension in its
-`extension/` directory; use that directory's installer and your own extension ID.
-It starts off. Open its popup, choose services, save preferences to grant site
-access, then use Sync now or explicitly enable automatic sync.
+The optional Catalog host stages exports for Market only. Use the GitHub companion for staging. Adurite requires 18+. Credential Sync is a separate optional extension distributed on limdex.app/downloads#credential-sync with its own setup wizard. It starts off. Open its popup, choose services, save preferences, then use Sync or enable automatic sync.
 
 ## Preparing a send
 

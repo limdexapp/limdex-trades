@@ -20,6 +20,5 @@ __pycache__/
 node_modules/
 coverage/
 .coverage
-extension/unified_cred_sync.json
 rolimons_sync.json
 host_log.txt

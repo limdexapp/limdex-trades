@@ -51,7 +51,7 @@ The app builds locally with Git and Python 3.12 on Windows x64. [Update requirem
 
 ## Optional Chrome extension
 
-[Credential Sync](extension/README.md) is the cookie importer for Trades and Market. It lives in the `extension` folder of this source checkout. Choose which services to sync on your own PC. All services and automatic sync start off. Windows protects saved session values for the current user. Update both apps and the helper together. Catalog works independently.
+[Credential Sync](https://limdex.app/downloads#credential-sync) is the separate optional cookie importer for Trades and Market (see the [setup guide](https://limdex.app/docs-credential-sync.html)). Choose which services to sync on your own PC. All services and automatic sync start off. Windows protects saved session values for the current user. Catalog works independently.
 
 ## Build and test from source
 

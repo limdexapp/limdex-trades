@@ -4,9 +4,9 @@ Use the repository’s **Security** tab and **Report a vulnerability** if availa
 
 Include the affected version or commit, platform, observed impact and steps using synthetic data. Remove account names, file paths, tokens, private URLs and metadata from images. Never attach settings, session files, raw logs, real trades or recipient lists. If access may have leaked, stop affected services, revoke sessions and rotate the exposed secrets at their providers. Deleting a file leaves earlier copies intact.
 
-## Local credentials in 0.2.2
+## Local credentials
 
-Use both apps at version 0.2.2 or later with the matching Credential Sync 1.2.2 helper. Restart both apps and reload the extension after updating. Keep the helper in the Trades checkout alongside its core modules. Older writers can save plaintext again or miss protected values.
+Use standalone [Credential Sync Setup](https://limdex.app/downloads#credential-sync) if you want optional cookie syncing between Trades and Market. Restart both apps and reload the extension after updating. Older writers can save plaintext again or miss protected values.
 
 On first read the app protects saved cookies, account tokens, webhook URLs, API keys and two-factor secrets using Windows current-user DPAPI. It verifies the encrypted data before replacing the file. The local settings API returns masks. Enter a replacement or explicitly clear a saved value in Settings and save. Disable sync for that service first if you want it to stay cleared.
 
@@ -24,7 +24,7 @@ Startup and preparation can contact Roblox, Rolimon’s and RoUtility for invent
 
 Protect both `data/` and `dist/data/`, including settings, account credentials, saves, owner and recipient caches, and logs. Older settings and backups can contain unencrypted credentials. Stop the app before moving or deleting these files.
 
-[Credential Sync](extension/README.md) is optional. Current builds keep it in the source checkout. Use the current installer, which registers only this user’s Chrome host. Inspect older browser and system registrations separately when upgrading. Chrome grants alarms, cookies, storage and native messaging permissions, with site access requested for each selected service. It can read Roblox, Rolimon’s, Adurite or RoUtility sessions, request the Roblox account ID and write to existing Trades and Market configurations. It stores preferences in Chrome. Native files and backups may retain credentials after access is revoked.
+[Credential Sync](https://limdex.app/downloads#credential-sync) is optional and distributed separately ([setup guide](https://limdex.app/docs-credential-sync)). Its installer registers only this user’s Chrome host. Inspect older browser and system registrations separately when upgrading. Chrome grants alarms, cookies, storage and native messaging permissions, with site access requested for each selected service. It can read Roblox, Rolimon’s, Adurite or RoUtility sessions, request the Roblox account ID and write to existing Trades and Market configurations. It stores preferences in Chrome. Native files and backups may retain credentials after access is revoked.
 
 Chrome alarms let the extension signal its presence to Market at `127.0.0.1:5100` once a minute, including when sync is off. This fixed request omits credentials, rejects redirects and gives Market no access to extension settings. The browser supplies an extension origin. Any local process listening on that port could observe the signal.
 
@@ -34,4 +34,4 @@ Leave it off unless you need it. To retire it, deselect services and save, remov
 
 ## Testing and releases
 
-Use disposable copies with blank settings, mock responses and external traffic blocked from startup. Treat executable files from forks as independent builds. Check the owner and repository against the [source instructions](README.md#verify-the-source-and-zip). Compare the ZIP with its matching `.zip.sha256` file and the commit in `BUILD.json` with your checkout. A matching hash alone cannot identify a publisher.
+Use disposable copies with blank settings, mock responses and external traffic blocked from startup. Treat executable files from forks as independent builds. Check the owner and repository against the [source instructions](README.md#build-from-source). Compare the ZIP with its matching `.zip.sha256` file and the commit in `BUILD.json` with your checkout. A matching hash alone cannot identify a publisher.

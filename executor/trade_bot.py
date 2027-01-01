@@ -2195,7 +2195,11 @@ class TradeBotService:
 
     def status(self):
         with self._cells_lock:
+            skipped_run = sum(1 for c in self._cells for t in c["trades"] if t.get("status") == "skipped")
+            failed_run = sum(1 for c in self._cells for t in c["trades"] if t.get("status") == "failed")
             out = dict(self._status, phase=self._phase, summary=self._summary,
+                       trades_skipped=skipped_run,
+                       trades_failed=failed_run,
                        preparation=dict(self._preparation),
                        preview_revision=self._preview_revision,
                        partial_count=len(self._partial_users),

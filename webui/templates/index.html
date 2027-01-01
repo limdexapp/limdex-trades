@@ -2522,7 +2522,7 @@ function setSendStatus(text, cls, id="sendStatus"){
 function setSendFeedback(text, cls){ setSendStatus(text, cls, "sendFeedback"); }
 function renderSendSummary(s){
   const count=(value,fallback=0)=>value!=null&&Number.isFinite(Number(value))&&Number(value)>=0?Number(value):fallback;
-  const sent=count(s.trades_sent),today=count(s.trades_24h),cap=count(s.cap_24h,100),used=cap?Math.min(100,today/cap*100):0;
+  const sent=count(s.trades_sent),skipped=count(s.trades_skipped),failed=count(s.trades_failed),today=count(s.trades_24h),cap=count(s.cap_24h,100),used=cap?Math.min(100,today/cap*100):0;
   const stopped=!s.running&&/^(?:Stopped\b|Cancelled\b|Aborted\b|Error\s*:)/i.test(s.summary||'');
   const phase=sendPrepared?'prepared':sendPreparing?'preparing':s.running?(s.phase==='waiting'?'waiting':'running'):s.phase==='done'&&!stopped?'done':'stopped';
   const labels={prepared:'Prepared',preparing:'Preparing',waiting:'Waiting',running:'Running',done:'Finished',stopped:'Stopped'};
@@ -2549,6 +2549,8 @@ function renderSendSummary(s){
   const host=$("sendRunStatus");host.className='send-run-summary';
   StableDOM.render(host,`<div class="send-run-state" data-run-state="${phase}"><span class="send-run-dot" aria-hidden="true"></span><div class="send-run-activity"><b>${esc(label)}</b>${remaining?`<span class="send-run-time" role="timer" aria-live="off" aria-label="${esc(remaining+' remaining')}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg><span data-status-time>${esc(remaining)}</span></span>`:''}${detail?`<span class="send-run-context">${esc(detail)}</span>`:''}</div></div>
     <div class="send-run-stat"><span>Sent this run</span><b>${esc(fmt(sent))}</b></div>
+    ${skipped?`<div class="send-run-stat send-run-stat-muted"><span>Skipped</span><b>${esc(fmt(skipped))}</b></div>`:''}
+    ${failed?`<div class="send-run-stat send-run-stat-err"><span>Failed</span><b>${esc(fmt(failed))}</b></div>`:''}
     <div class="send-run-stat send-daily-stat"><span>Today</span><b>${esc(fmt(today))}<small> / ${esc(fmt(cap))}</small></b><span class="send-daily-meter" role="progressbar" aria-label="Trades sent in the last 24 hours" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${Math.min(today,cap)}"><span style="width:${used}%"></span></span></div>`);
 }
 function qtyVal(items, rob){
@@ -2841,14 +2843,17 @@ async function renderJobs(){
 
   const done = j.phase === "done";
   const rep = j.report || [];
-  if(done && rep.length){
-    $("runReport").style.display = "";
+  $("runReport").style.display = "none";
+  StableDOM.render($("runReport"), "");
+  if(rep.length && lastSendSnapshot){
     const sent = rep.reduce((a,r)=>a+(r.sent||0),0);
     const failed = rep.reduce((a,r)=>a+(r.failed||0),0);
     const skipped = rep.reduce((a,r)=>a+(r.skipped||0),0);
-    StableDOM.render($("runReport"), `Sent ${sent} trade${sent===1?"":"s"}`
-      + (failed?` · ${failed} failed`:"") + (skipped?` · ${skipped} skipped`:""));
-  } else { $("runReport").style.display = "none"; StableDOM.render($("runReport"), ""); }
+    if(lastSendSnapshot.trades_sent !== sent || lastSendSnapshot.trades_skipped !== skipped || lastSendSnapshot.trades_failed !== failed){
+      lastSendSnapshot = {...lastSendSnapshot, trades_sent: sent, trades_skipped: skipped, trades_failed: failed};
+      renderSendSummary(lastSendSnapshot);
+    }
+  }
   const phaseBase = String(j.summary || PHASE_TEXT[j.phase] || "");
   const phaseText = done ? (j.summary || "Finished")
     : j.phase==='sending'&&/^Sending trades[.\u2026]*$/i.test(phaseBase.trim()) ? '' : phaseBase;

@@ -81,10 +81,10 @@
     if(entry){const sides=TradeCellUI.sides(entry);visibleIds.push(...sides.offer.map(([id])=>id),...sides.request.map(([id])=>id));visibleEntries.push(entry);}
     const detail=String(trade.detail||''),reasonKey=user+'|'+index,name=displayNames.get(trade.name)||TradeCellUI.displayName(trade.name),
       origin=entry?.generation?.basis||entry?.pricing?.display_basis,parts=TradeCellUI.nameParts(trade.name);
-    const reason=detail.length>95?`<details class="progress-reason" data-reason="${esc(reasonKey)}" ${reasonOpen.has(reasonKey)?'open':''}><summary>${esc(detail.slice(0,90))}…</summary><p>${esc(detail)}</p></details>`:
-      detail?`<p class="progress-detail">${esc(detail)}</p>`:'';
+    const reason=detail.length>95?`<details class="progress-reason" data-reason="${esc(reasonKey)}" ${reasonOpen.has(reasonKey)?'open':''}><summary>${esc(detail.slice(0,90))}…</summary><p>${esc(detail)}</p></details>`:'';
+    const badgeTitle=detail&&detail.length<=95?` title="${esc(detail)}" aria-label="${esc(ST_LABEL[status]+': '+detail)}"`:'';
     return `<article class="loop-row progress-offer" data-render-key="offer-${esc(user)}-${index}" aria-label="Trade ${index+1}: ${esc(name)}">
-      <div class="progress-offer-heading"><span class="loop-position">${index+1}</span>${sourceIcon({generation:{basis:origin}})}<span class="queue-name" title="${esc(name)}"><span class="trade-name-text">${esc(parts.base)}</span>${parts.suffix?`<span class="trade-name-source">${esc(parts.suffix)}</span>`:''}</span><span class="badge-st st-${status}">${ST_LABEL[status]}</span></div>
+      <div class="progress-offer-heading"><span class="loop-position">${index+1}</span>${sourceIcon({generation:{basis:origin}})}<span class="queue-name" title="${esc(name)}"><span class="trade-name-text">${esc(parts.base)}</span>${parts.suffix?`<span class="trade-name-source">${esc(parts.suffix)}</span>`:''}</span><span class="badge-st st-${status}"${badgeTitle}>${ST_LABEL[status]}</span></div>
       ${entry?TradeCellUI.preview(entry,id=>item(id,entry),{itemBadges:true})+TradeGains.badges(prices.view(entry,TradeGains.native(entry,id=>item(id,entry)))):`<p class="progress-description">${esc(trade.desc||'Trade preview unavailable')}</p>`}${reason}</article>`;
   }
   function paint(){

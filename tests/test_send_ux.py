@@ -135,7 +135,7 @@ const localStorage = {getItem(){return null}};
 CONSTS = ["ST_LABEL", "PHASE_TEXT"]
 FUNCTIONS = ["esc", "fmt", "fmtNum", "robuxAmountHTML", "img", "customEntry", "customSlotHTML",
              "customTotals", "customOfferRap", "robuxCheck", "renderCustomTotals",
-             "renderCustomTrade", "renderJobs", "fmtWait", "renderWarning",
+             "renderCustomTrade", "renderSendSummary", "renderJobs", "fmtWait", "renderWarning",
              "capFitAnswer", "answerWarning", "setSendStatus",
               "displayValue", "qtyVal", "itemBadgesFor", "uitemsHtml",
               "loadUsersPreview", "renderUsersPreview"]
@@ -210,7 +210,10 @@ RESP = {phase:"done", sent:7, summary:"Run complete", cells:[], modal:null,
         report:[{sent:7,failed:1,skipped:2}]};
 state.jobsSig = null; await renderJobs();
 assert.strictEqual($("jobPhase").textContent, "Run complete");
-assert.strictEqual($("runReport").innerHTML, "Sent 7 trades · 1 failed · 2 skipped");
+assert.strictEqual($("runReport").innerHTML, "");
+assert.strictEqual($("runReport").style.display, "none");
+assert($("sendRunStatus").innerHTML.includes("Skipped") && $("sendRunStatus").innerHTML.includes(">2<"));
+assert($("sendRunStatus").innerHTML.includes("Failed") && $("sendRunStatus").innerHTML.includes(">1<"));
 state.jobsSig = null; RESP = {phase:"searching", cells:[]};
 await renderJobs();
 assert.strictEqual($("jobPhase").textContent, "Finding candidate owners…");

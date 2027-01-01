@@ -28,6 +28,8 @@
 .send-run-stat{display:grid;align-self:stretch;align-content:start;flex:none;gap:1px;padding-left:18px;border-left:1px solid var(--border);font-variant-numeric:tabular-nums}
 .send-run-stat>span:first-child{color:var(--muted);font-size:10px}
 .send-run-stat>b{font-size:14px;font-weight:600;line-height:18px}
+.send-run-stat-muted>b{color:var(--muted)}
+.send-run-stat-err>b{color:var(--danger,#ef4444)}
 .send-run-stat small{font-size:11px;font-weight:400;color:var(--muted)}
 .send-daily-stat{width:140px;min-width:100px;margin-left:auto}
 .send-daily-meter{display:block;height:3px;border-radius:2px;background:var(--border);overflow:hidden}

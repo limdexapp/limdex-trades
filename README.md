@@ -2,7 +2,7 @@
 
 Generate, review, and send Roblox limiteds trades on Windows.
 
-[Download](https://limdex.app/downloads#trades) · [Guide](https://limdex.app/docs-trade-bot) · [Discord](https://discord.gg/fBh9XFJJyP) · [Limdex Hub](https://github.com/limdexapp/limdex)
+[Download](https://limdex.app/downloads#trades) · [Watch Demo](https://youtu.be/W3pvJc9zuN4) · [Guide](https://limdex.app/docs-trade-bot) · [Discord](https://discord.gg/fBh9XFJJyP) · [Limdex Hub](https://github.com/limdexapp/limdex)
 
 [![Release](https://img.shields.io/github/v/release/limdexapp/limdex-trades?label=release)](https://github.com/limdexapp/limdex-trades/releases/latest)
 [![Checks](https://github.com/limdexapp/limdex-trades/actions/workflows/checks.yml/badge.svg)](https://github.com/limdexapp/limdex-trades/actions/workflows/checks.yml)
